@@ -141,18 +141,22 @@ main{padding:8px 0 20px}
 /* Kalender */
 .cal{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:12px 10px 10px;box-shadow:var(--shadow)}
 .cal .wnav{margin:0 0 8px}
-.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
-.grid .wd{text-align:center;font-size:.7rem;font-weight:700;color:var(--soft);padding:2px 0 6px;text-transform:uppercase}
-.day{aspect-ratio:1/1.08;border:0;background:none;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:5px 2px 3px;gap:3px;position:relative;min-height:42px}
-.day .n{font-size:.92rem;font-weight:600;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%}
-.day.o{opacity:.35}
+.cal{padding:12px 6px 10px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line)}
+.grid .wd{text-align:center;font-size:.66rem;font-weight:700;color:var(--soft);padding:6px 0 5px;text-transform:uppercase;border-bottom:1px solid var(--line)}
+.day{border:0;border-bottom:1px solid var(--line);background:none;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:3px 2px 7px;gap:2px;position:relative;min-height:96px;min-width:0;text-align:left}
+.day:not(:nth-child(7n)){border-right:1px solid var(--line)}
+.day .n{font-size:.78rem;font-weight:700;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:50%;margin:0 auto 1px}
+.day.o{opacity:.4}
+.day.we{background:color-mix(in srgb,var(--bg2) 55%,transparent)}
 .day.we .n{color:var(--coral)}
 .day.t .n{background:var(--coral);color:#fff}
-.day.s{background:var(--bg2)}
-.dots{display:flex;gap:2px;height:6px}
-.dots i{width:6px;height:6px;border-radius:50%;background:var(--c)}
-.bars{display:flex;gap:2px;position:absolute;bottom:4px}
-.bars i{width:9px;height:3px;border-radius:2px;background:var(--m)}
+.ev{display:block;font-size:.6rem;line-height:1.25;font-weight:600;padding:1px 3px;border-radius:4px;background:color-mix(in srgb,var(--c) 18%,var(--card));color:var(--ink);border-left:2px solid var(--c);overflow:hidden;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-height:calc(2.5em + 2px)}
+.ev.voll{background:var(--c);color:#fff;border-left-color:var(--c)}
+.ev.mehr{background:none;border:0;color:var(--soft);padding:0 3px;display:block}
+.bars{display:flex;gap:2px;position:absolute;bottom:3px;left:3px}
+.bars i{width:8px;height:3px;border-radius:2px;background:var(--m)}
+@media(min-width:600px){.ev{font-size:.7rem}.day{min-height:104px}}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.75rem;color:var(--soft);margin:10px 4px 0}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 .legend i{width:12px;height:3px;border-radius:2px;background:var(--m)}
@@ -671,24 +675,26 @@ function rKal(){
   const first=iso(new Date(y,m,1)),start=monday(first),ms=mitglieder();
   let g=["Mo","Di","Mi","Do","Fr","Sa","So"].map(x=>`<div class="wd">${x}</div>`).join("");
   for(let i=0;i<42;i++){const d=add(start,i),dd=pd(d);if(i===35&&dd.getMonth()!==m)break;
-    const ts=termineAm(d).slice(0,3),w=ms.filter(x=>arbeitMin(d,x.id)>0);
-    g+=`<button class="day${dd.getMonth()!==m?" o":""}${d===t?" t":""}${d===S.sel?" s":""}${dd.getDay()%6===0?" we":""}" data-a="calDay" data-d="${d}"><span class="n">${dd.getDate()}</span>
-      <span class="dots">${ts.map(x=>`<i style="--c:${farbeVon(x)}"></i>`).join("")}</span>
+    const ts=termineAm(d),w=ms.filter(x=>arbeitMin(d,x.id)>0),max=ts.length>3?2:3;
+    const evs=ts.slice(0,max).map(x=>`<span class="ev${x.zeit?"":" voll"}" style="--c:${farbeVon(x)}">${x.wichtig?"★":""}${esc(x.titel)}</span>`).join("")+(ts.length>max?`<span class="ev mehr">+${ts.length-max}</span>`:"");
+    g+=`<button class="day${dd.getMonth()!==m?" o":""}${d===t?" t":""}${dd.getDay()%6===0?" we":""}" data-a="calDay" data-d="${d}" aria-label="${fmtLang(d)}"><span class="n">${dd.getDate()}</span>${evs}
       <span class="bars">${w.map(x=>`<i style="--m:${x.farbe}"></i>`).join("")}</span></button>`}
-  let o=`<div class="cal"><div class="wnav"><button class="ib" data-a="calMove" data-v="-1">‹</button><div class="t"><b>${MON[m]} ${y}</b></div><button class="ib" data-a="calMove" data-v="1">›</button></div><div class="grid">${g}</div>
-    ${ms.length?`<div class="legend">${ms.map(x=>`<span><i style="--m:${x.farbe}"></i>${esc(x.name)} ${istKita(x.id)?"in der Kita":"arbeitet"}</span>`).join("")}</div>`:""}</div>`;
-  const s=S.sel, tsel=termineAm(s);
-  o+=`<div class="sec"><h2>${s===t?"Heute":fmtLang(s)}</h2><button class="lnk" data-a="newTermin" data-d="${s}">+ Termin</button></div>`;
-  o+=tsel.length?tsel.map(x=>terminItem(x,s,1)).join(""):`<div class="mut" style="padding:2px 4px 8px">Keine Termine.</div>`;
+  let o=`<div class="cal"><div class="wnav"><button class="ib" data-a="calMove" data-v="-1">‹</button><div class="t"><b>${MON[m]} ${y}</b>${y!==new Date().getFullYear()||m!==new Date().getMonth()?`<span><a href="#" data-a="calHeute" style="color:var(--coral);font-weight:600">zu heute</a></span>`:""}</div><button class="ib" data-a="calMove" data-v="1">›</button></div><div class="grid">${g}</div>
+    ${ms.length?`<div class="legend">${ms.map(x=>`<span><i style="--m:${x.farbe}"></i>${esc(x.name)} ${istKita(x.id)?"in der Kita":"arbeitet"}</span>`).join("")}</div>`:""}</div>
+    <div class="mut" style="padding:8px 6px 0;text-align:center">Tag antippen für Details und neue Termine.</div>`;
+  o+=`<div class="btns"><button class="btn alt wide" data-a="kalVerb">🔗 Mit Google, Apple & Co. verbinden</button></div>`;
+  v.innerHTML=o;
+}
+function kalTag(s){
+  const ms=mitglieder(),ts=termineAm(s);
+  let o=kopf(fmtLang(s));
+  o+=ts.length?ts.map(x=>terminItem(x,s,1)).join(""):`<div class="mut" style="padding:0 4px 10px">Keine Termine.</div>`;
   const ws=ms.map(x=>diensteAm(s,x.id).map(d=>shiftRow(x,d)).join("")).join("");
   if(ws)o+=`<div class="dcard">${ws}</div>`;
   const es=["mittag","abend"].map(sl=>essenAm(s,sl)).filter(Boolean);
   if(es.length)o+=es.map(e=>slotBtn(s,e.slot)).join("");
-  o+=`<div class="sec" style="--c:var(--plum)"><h2>Demnächst</h2></div>`;
-  const seen=new Set(),up=termineAb(add(s,1),60).filter(({t:x})=>{const k=x.serie||x.id;if((x.wdh==="nie"&&!x.serie)||x.wdh==="jahr")return true;if(seen.has(k))return false;seen.add(k);return true}).slice(0,12);
-  o+=up.length?up.map(({t:x,d})=>terminItem(x,d)).join(""):leer("Nichts geplant","In den nächsten Wochen stehen keine Termine an.");
-  o+=`<div class="btns"><button class="btn alt wide" data-a="kalVerb">🔗 Mit Google, Apple & Co. verbinden</button></div>`;
-  v.innerHTML=o;
+  o+=`<div class="btns"><button class="btn wide" data-a="newTermin" data-d="${s}">+ Termin an diesem Tag</button></div>`;
+  oeffne(o);
 }
 function shiftRow(m,d){
   const f=d.art==="frei",a=mins(d.start),e=a!=null?a+dauer(d.start,d.ende):null,lo=300,hi=1380;
@@ -1083,7 +1089,8 @@ document.addEventListener("click",async e=>{
     case "newTermin":terminForm(null,d||S.sel);break;
     case "termin":terminForm({...live("termine").find(x=>x.id===id)});break;
     case "calMove":{S.calM+=+v;if(S.calM<0){S.calM=11;S.calY--}if(S.calM>11){S.calM=0;S.calY++}rKal();break}
-    case "calDay":S.sel=d;rKal();break;
+    case "calDay":S.sel=d;kalTag(d);break;
+    case "calHeute":e.preventDefault();{const n=new Date();S.calY=n.getFullYear();S.calM=n.getMonth()}rKal();break;
     case "arbMove":S.arbW=add(S.arbW,+v);rArbeit();break;
     case "essMove":S.essW=add(S.essW,+v);rEssen();break;
     case "newDienst":dienstForm(null,"arbeit",d);break;
