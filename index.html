@@ -235,6 +235,32 @@ main{padding:8px 0 20px}
 .ek.done .nm{text-decoration:line-through;color:var(--soft)}
 .ek .more{border:0;background:none;color:var(--soft);width:34px;height:34px;border-radius:10px;font-size:1.1rem}
 
+/* Herzmomente */
+.herzhero{position:relative;overflow:hidden;border-radius:26px;padding:18px 18px 16px;background:linear-gradient(135deg,#ffd7e2 0%,#ffe9c7 100%);color:#3a1d2a;margin-top:4px}
+@media (prefers-color-scheme:dark){.herzhero{background:linear-gradient(135deg,#4a2433 0%,#4a3a22 100%);color:#fbe9ef}}
+.herzhero::after{content:"💛";position:absolute;right:-6px;top:-14px;font-size:5.5rem;opacity:.22;transform:rotate(12deg)}
+.herzhero h2{font-family:var(--head);font-weight:800;font-size:1.55rem;margin:0;letter-spacing:-.02em}
+.herzhero p{margin:4px 0 12px;font-size:.9rem;opacity:.8}
+.zurueck{border:0;background:none;color:var(--coral);font-weight:700;padding:6px 2px;margin:2px 0 4px}
+.jahr{font-family:var(--head);font-weight:800;font-size:1.6rem;margin:22px 4px 8px;color:var(--ink);opacity:.85}
+.tl{position:relative;padding-left:22px}
+.tl::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--pink),var(--sun));opacity:.35;border-radius:2px}
+.hm{position:relative;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:13px 14px;margin-bottom:12px;box-shadow:var(--shadow)}
+.hm::before{content:"";position:absolute;left:-20px;top:18px;width:12px;height:12px;border-radius:50%;background:var(--card);border:3px solid #e0729a}
+.hm .dt{font-size:.78rem;font-weight:700;color:#c0507c;text-transform:uppercase;letter-spacing:.04em}
+.hm h3{font-family:var(--head);font-weight:800;font-size:1.15rem;margin:2px 0 4px;line-height:1.2}
+.hm .alt{font-size:.85rem;color:var(--soft)}
+.hm .alt b{color:var(--ink);font-weight:600}
+.hm p{margin:8px 0 0;font-size:.93rem;white-space:pre-line}
+.hm .foto{display:block;width:100%;margin-top:10px;border-radius:14px;background:var(--bg2);min-height:120px;object-fit:cover;max-height:420px}
+.hm .akt{display:flex;gap:6px;margin-top:10px}
+.hm .akt button{border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:6px 11px;font-size:.82rem;font-weight:600}
+.herzkachel{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:20px;padding:13px 14px;background:linear-gradient(135deg,#ffe1ea,#fff0d6);color:#3a1d2a;box-shadow:var(--shadow);margin-bottom:8px}
+@media (prefers-color-scheme:dark){.herzkachel{background:linear-gradient(135deg,#43202e,#40321c);color:#fbe9ef}}
+.herzkachel .i{font-size:1.8rem}
+.herzkachel b{display:block;font-family:var(--head);font-size:1.02rem}
+.herzkachel span{font-size:.84rem;opacity:.8}
+
 /* Tabbar & FAB */
 .tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;width:calc(100% - 24px);max-width:520px;background:#2a2236;border-radius:26px;padding:6px;display:grid;grid-template-columns:repeat(5,1fr);box-shadow:0 14px 34px -12px rgba(30,15,40,.55)}
 @media (prefers-color-scheme:dark){.tabbar{background:#2f2739;border:1px solid #3e3449}}
@@ -301,6 +327,7 @@ main{padding:8px 0 20px}
   <section class="view" id="v-arbeit"></section>
   <section class="view" id="v-listen"></section>
   <section class="view" id="v-essen"></section>
+  <section class="view" id="v-herz"></section>
 </main>
 
 <button class="fab" data-a="fab" aria-label="Neu">＋</button>
@@ -428,8 +455,12 @@ async function ghGet(tok,datei){
   if(!txt){const r2=await fetch(j.download_url+"?t="+Date.now(),{cache:"no-store"});txt=await r2.text()}
   return {file:JSON.parse(txt),sha:j.sha};
 }
-async function ghPut(tok,file,sha){
-  const r=await fetch(API(),{method:"PUT",headers:ghH(tok),body:JSON.stringify({message:"Fargo: Daten aktualisiert",content:btoa(JSON.stringify(file)),branch:GH.branch,...(sha?{sha}:{})})});
+async function ghDel(tok,datei){
+  const r=await ghGet(tok,datei);if(!r)return;
+  await fetch(API(datei),{method:"DELETE",headers:ghH(tok),body:JSON.stringify({message:"Fargo: Foto entfernt",sha:r.sha,branch:GH.branch})});
+}
+async function ghPut(tok,file,sha,datei){
+  const r=await fetch(API(datei),{method:"PUT",headers:ghH(tok),body:JSON.stringify({message:datei?"Fargo: Foto":"Fargo: Daten aktualisiert",content:btoa(JSON.stringify(file)),branch:GH.branch,...(sha?{sha}:{})})});
   const j=await r.json().catch(()=>null); if(!r.ok)throw ghFehler(r,j); return j;
 }
 async function holeOeffentlich(){
@@ -642,7 +673,7 @@ const mittagAn = s => DB.einst.mittagWerktags||wd(s)===0||wd(s)===6;
 function gerichte(){const m=new Map();for(const e of live("essen").sort((a,b)=>a.datum.localeCompare(b.datum))){if(!e.gericht)continue;const k=e.gericht.trim();const o=m.get(k)||{n:0,zutaten:"",koch:""};o.n++;if(e.zutaten)o.zutaten=e.zutaten;m.set(k,o)}return m}
 
 /* ---------- Zustand UI ---------- */
-const S={tab:ls("fargo_tab")||"heute",calY:0,calM:0,sel:today(),arbW:monday(today()),essW:monday(today()),liste:"todo",filter:"",zeigeErl:false};
+const S={tab:(ls("fargo_tab")||"heute").replace("herz","heute"),herzFilter:"",calY:0,calM:0,sel:today(),arbW:monday(today()),essW:monday(today()),liste:"todo",filter:"",zeigeErl:false};
 {const d=new Date();S.calY=d.getFullYear();S.calM=d.getMonth()}
 const ICONS={
   heute:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -657,9 +688,9 @@ const chkSvg='<svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-lin
 /* ---------- Rendern ---------- */
 function render(){
   $("#sub").textContent=fmtLang(today());
-  $("#tabbar").innerHTML=TABS.map(([k,l])=>`<button class="${S.tab===k?"on":""}" data-a="tab" data-v="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}</button>`).join("");
+  $("#tabbar").innerHTML=TABS.map(([k,l])=>`<button class="${S.tab===k||(S.tab==="herz"&&k==="heute")?"on":""}" data-a="tab" data-v="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}</button>`).join("");
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+S.tab));
-  ({heute:rHeute,kalender:rKal,arbeit:rArbeit,listen:rListen,essen:rEssen})[S.tab]();
+  ({heute:rHeute,kalender:rKal,arbeit:rArbeit,listen:rListen,essen:rEssen,herz:rHerz})[S.tab]();
 }
 function terminItem(t,d,ohneDatum){
   const a=t.ext?{i:"🔗"}:(ARTEN[t.art]||ARTEN.familie), al=alter(t,d), col=farbeVon(t), colb=`color-mix(in srgb,${col} 16%,var(--card))`;
@@ -700,6 +731,7 @@ function rHeute(){
   o+=fae.length?fae.slice(0,6).map(todoItem).join(""):leer("Alles im Griff","Nichts ist heute oder morgen fällig.");
   const bald=termineAb(add(t,2),35).filter(({t:x})=>x.wichtig||x.art==="geburtstag").slice(0,5);
   if(bald.length){o+=`<div class="sec" style="--c:var(--pink)"><h2>Nicht vergessen</h2></div>`+bald.map(({t:x,d})=>terminItem(x,d)).join("")}
+  o+=herzKachel();
   v.innerHTML=o;
 }
 function slotBtn(d,slot){
@@ -922,9 +954,81 @@ function werte(){const o={};for(const f of FORM.felder){const el=$("#f_"+f.k);if
   else if(el.type==="checkbox")o[f.k]=el.checked; else o[f.k]=el.value.trim()}return o}
 
 /* Termin */
+/* ---------- Herzmomente ---------- */
+const herzListe = () => live("termine").filter(x=>x.art==="erinnerung"&&x.datum).sort((a,b)=>(b.datum+(b.zeit||"")).localeCompare(a.datum+(a.zeit||"")));
+const kinder = () => mitglieder().filter(m=>istKita(m.id)||m.geb&&diff(m.geb,today())<18*365);
+function alterBei(geb,d){
+  if(!geb||d<geb)return "";
+  const a=pd(geb),b=pd(d);let j=b.getFullYear()-a.getFullYear(),mo=b.getMonth()-a.getMonth(),t=b.getDate()-a.getDate();
+  if(t<0){mo--;t+=new Date(b.getFullYear(),b.getMonth(),0).getDate()}
+  if(mo<0){j--;mo+=12}
+  if(j===0&&mo===0)return t===0?"am Tag der Geburt":`${t} Tag${t===1?"":"e"} alt`;
+  if(j===0)return `${mo} Monat${mo===1?"":"e"}${t>=7?`, ${Math.floor(t/7)} Woche${Math.floor(t/7)===1?"":"n"}`:""} alt`;
+  return `${j} Jahr${j===1?"":"e"}${mo?`, ${mo} Monat${mo===1?"":"e"}`:""} alt`;
+}
+function herzAlter(x){
+  const L=(x.wer&&x.wer.length?x.wer.map(mg):kinder()).filter(m=>m&&m.geb);
+  return L.map(m=>{const a=alterBei(m.geb,x.datum);return a?`<b>${esc(m.name)}</b> war ${a}`:""}).filter(Boolean).join(" · ");
+}
+function herzKachel(){
+  const L=herzListe(),t=today();
+  const jahrestag=L.find(x=>x.datum.slice(5)===t.slice(5)&&x.datum<t);
+  if(jahrestag){const n=+t.slice(0,4)-+jahrestag.datum.slice(0,4);
+    return `<div class="sec" style="--c:var(--pink)"><h2>Heute vor ${n} Jahr${n===1?"":"en"}</h2></div><button class="herzkachel" data-a="herz"><span class="i">💛</span><div><b>${esc(jahrestag.titel)}</b><span>${fmtLang(jahrestag.datum)} · alle Herzmomente ansehen</span></div></button>`}
+  return `<div class="sec" style="--c:var(--pink)"><h2>Herzmomente</h2></div><button class="herzkachel" data-a="herz"><span class="i">💛</span><div><b>${L.length?`${L.length} Herzmoment${L.length===1?"":"e"}`:"Besondere Momente festhalten"}</b><span>${L.length?`Zuletzt: ${esc(L[0].titel)}`:"Erstes Wort, erste Schritte, …"}</span></div></button>`;
+}
+const FOTOS=new Map(),FOTO_LAEDT=new Set();
+function rHerz(){
+  const v=$("#v-herz"),ks=kinder(),ms=mitglieder();
+  const L=herzListe().filter(x=>!S.herzFilter||(x.wer||[]).includes(S.herzFilter));
+  let o=`<button class="zurueck" data-a="tab" data-v="heute">‹ Heute</button>
+    <div class="herzhero"><h2>Herzmomente</h2><p>Die besonderen Momente eurer Familie – erstes Wort, erste Schritte, erster Kita-Tag.</p>
+    <button class="btn" data-a="herzNeu" style="position:relative;z-index:1">+ Herzmoment</button></div>`;
+  if(!ks.some(m=>m.geb))o+=`<div class="card mut" style="margin-top:10px">Tipp: Trag in den Einstellungen bei ${ks.length?esc(ks.map(m=>m.name).join(" und ")):"eurem Kind"} den Geburtstag ein – dann steht bei jedem Moment, wie alt ${ks.length===1?esc(ks[0].name):"die Kinder"} da war.</div>`;
+  if(ms.length>1)o+=`<div class="chips" style="margin-top:12px"><button class="chip ${!S.herzFilter?"on":""}" data-a="herzFilter" data-v="">Alle</button>${ms.map(m=>`<button class="chip ${S.herzFilter===m.id?"on":""}" data-a="herzFilter" data-v="${m.id}">${av(m.id,1)}${esc(m.name)}</button>`).join("")}</div>`;
+  if(!L.length)o+=`<div class="empty" style="margin-top:14px"><b>Noch keine Herzmomente</b>Mit „+ Herzmoment“ den ersten eintragen.</div>`;
+  let jahr="";
+  for(const x of L){const j=x.datum.slice(0,4);
+    if(j!==jahr){if(jahr)o+=`</div>`;o+=`<div class="jahr">${j}</div><div class="tl">`;jahr=j}
+    const alt=herzAlter(x);
+    o+=`<div class="hm"><div class="dt">${fmtLang(x.datum)}</div><h3>${esc(x.titel)}</h3>${alt?`<div class="alt">${alt}</div>`:""}
+      ${x.ort?`<div class="alt">📍 ${esc(x.ort)}</div>`:""}${x.notiz?`<p>${esc(x.notiz)}</p>`:""}
+      ${x.foto?`<img class="foto" data-foto="${esc(x.foto)}" alt="" ${FOTOS.has(x.foto)?`src="${FOTOS.get(x.foto)}"`:""}>`:""}
+      <div class="akt"><button data-a="herzFoto" data-id="${x.id}">📷 ${x.foto?"Foto ersetzen":"Foto"}</button><button data-a="termin" data-id="${x.id}">Bearbeiten</button>${avs(x.wer)}</div></div>`}
+  if(jahr)o+=`</div>`;
+  o+=`<input type="file" id="herzDatei" accept="image/*" hidden>`;
+  v.innerHTML=o;
+  v.querySelectorAll("img[data-foto]:not([src])").forEach(img=>fotoLaden(img.dataset.foto));
+}
+async function fotoLaden(pfad){
+  if(FOTOS.has(pfad)||FOTO_LAEDT.has(pfad)||!TOK||!PW)return;
+  FOTO_LAEDT.add(pfad);
+  try{const r=await ghGet(TOK,pfad);if(!r)return;const p=await entschluesseln(r.file,PW);FOTOS.set(pfad,p.bild);
+    document.querySelectorAll(`img[data-foto="${CSS.escape(pfad)}"]`).forEach(i=>i.src=p.bild)}catch(e){}
+  finally{FOTO_LAEDT.delete(pfad)}
+}
+async function bildVerkleinern(file){
+  const bmp=await createImageBitmap(file,{imageOrientation:"from-image"});
+  const k=Math.min(1,1280/Math.max(bmp.width,bmp.height)),c=document.createElement("canvas");
+  c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+  return c.toDataURL("image/jpeg",.82);
+}
+let HERZ_FOTO_ZIEL=null;
+async function herzFotoSpeichern(file){
+  const id=HERZ_FOTO_ZIEL,t=DB.termine.find(x=>x.id===id);if(!t||!file)return;
+  if(!TOK||!PW)return toast("Fotos werden über den Sync gespeichert – bitte erst den Sync einrichten");
+  toast("Foto wird verschlüsselt und hochgeladen …");
+  try{const bild=await bildVerkleinern(file),pfad=`fotos/${id}-${uid()}.enc.json`;
+    await ghPut(TOK,await verschluesseln({bild},PW),null,pfad);
+    FOTOS.set(pfad,bild);const alt=t.foto;t.foto=pfad;t.u=Date.now();changed();toast("Foto gespeichert ✓");
+    if(alt)ghDel(TOK,alt).catch(()=>{});
+  }catch(e){toast("Foto ging nicht: "+(e.message||e))}
+}
+
 function terminForm(t,datum){
   t=t||{};const neu=!t.id;
-  form({titel:neu?"Neuer Termin":"Termin",werte:{datum:datum||today(),art:"familie",wdh:"nie",wer:[],...t},
+  const herz=t.art==="erinnerung";
+  form({titel:herz?(neu?"Neuer Herzmoment":"Herzmoment"):(neu?"Neuer Termin":"Termin"),werte:{datum:datum||today(),art:"familie",wdh:"nie",wer:[],...t},
     felder:[{k:"titel",t:"text",l:"Was?",ph:"z. B. Kinderarzt U-Untersuchung"},
       {k:"datum",t:"date",l:"Datum",half:1},{k:"bis",t:"date",l:"Bis (mehrtägig)",half:1},
       {k:"zeit",t:"time",l:"Uhrzeit",half:1},{k:"ende",t:"time",l:"Ende",half:1},
@@ -936,7 +1040,7 @@ function terminForm(t,datum){
       {k:"wichtig",t:"check",l:"★ Wichtig – auf der Startseite erinnern"}],
     speichern:o=>{if(!o.titel)return"Bitte einen Titel eingeben";if(!o.datum)return"Bitte ein Datum wählen";
       if(o.bis&&o.bis<o.datum)o.bis="";if(o.wdh==="nie")o.wbis="";upsert("termine",{...t,...o})},
-    loeschen:neu?null:()=>removeItem("termine",t.id)});
+    loeschen:neu?null:()=>{if(t.foto&&TOK)ghDel(TOK,t.foto).catch(()=>{});removeItem("termine",t.id)}});
 }
 /* Dienste */
 function dienstForm(d,art,tag){
@@ -997,7 +1101,7 @@ function schnellMenu(){
 function mitgliedForm(m){
   m=m||{};const neu=!m.id,ms=mitglieder();
   form({titel:neu?"Neues Familienmitglied":m.name,werte:{farbe:FARBEN[ms.length%FARBEN.length],...m,kita:m.id?istKita(m.id):false},
-    felder:[{k:"name",t:"text",l:"Name"},{k:"farbe",t:"farbe",l:"Farbe"},{k:"kita",t:"check",l:"Geht in die Kita (Zeiten heißen „Kita“ statt „Arbeit“)"}],
+    felder:[{k:"name",t:"text",l:"Name"},{k:"farbe",t:"farbe",l:"Farbe"},{k:"geb",t:"date",l:"Geburtstag (optional – für das Alter bei Herzmomenten)"},{k:"kita",t:"check",l:"Geht in die Kita (Zeiten heißen „Kita“ statt „Arbeit“)"}],
     speichern:o=>{if(!o.name)return"Bitte einen Namen eingeben";upsert("mitglieder",{pos:neu?ms.length:m.pos,...m,...o});setTimeout(einstellungen,10);return"__keep"},
     loeschen:neu||ms.length<2?null:()=>{removeItem("mitglieder",m.id);setTimeout(einstellungen,10)}});
 }
@@ -1162,7 +1266,7 @@ document.addEventListener("click",async e=>{
     case "close":schliesse();break;
     case "fsave":{const r=FORM.speichern(werte());if(typeof r==="string"&&r!=="__keep")toast(r);else if(r!=="__keep")schliesse();break}
     case "fdel":if(a.dataset.sure){const f=FORM;schliesse();f.loeschen();toast("Gelöscht")}else{a.dataset.sure="1";a.textContent="Wirklich löschen?";a.style.color="var(--coral)"}break;
-    case "fab":({heute:schnellMenu,kalender:()=>terminForm(null,S.sel),arbeit:()=>dienstForm(null,"arbeit"),listen:()=>S.liste==="todo"?todoForm():$("#qEk").focus(),essen:()=>{const w=S.essW;let x=w;for(let i=0;i<7;i++){const dd=add(w,i);if(dd>=today()&&!essenAm(dd,"abend")){x=dd;break}}essenForm(x,"abend")}})[S.tab]();break;
+    case "fab":({herz:()=>terminForm({art:"erinnerung",wer:kinder().map(m=>m.id),wdh:"nie"},today()),heute:schnellMenu,kalender:()=>terminForm(null,S.sel),arbeit:()=>dienstForm(null,"arbeit"),listen:()=>S.liste==="todo"?todoForm():$("#qEk").focus(),essen:()=>{const w=S.essW;let x=w;for(let i=0;i<7;i++){const dd=add(w,i);if(dd>=today()&&!essenAm(dd,"abend")){x=dd;break}}essenForm(x,"abend")}})[S.tab]();break;
     case "setup":setup();break;
     case "setupNeu":setupNeu(false);break;
     case "setupNeuSync":setupNeu(false);break;
@@ -1209,6 +1313,10 @@ document.addEventListener("click",async e=>{
     case "fav":{const w=S.essW;let x=null;for(let i=0;i<14;i++){const dd=add(w>today()?w:today(),i);if(!essenAm(dd,"abend")){x=dd;break}}if(x)essenForm(x,"abend",v);break}
     case "zutaten":zutatenAufListe();break;
     case "kalVerb":kalenderSheet();break;
+    case "herz":S.tab="herz";schliesse();render();scrollTo(0,0);break;
+    case "herzNeu":terminForm({art:"erinnerung",wer:kinder().map(m=>m.id),wdh:"nie"},today());break;
+    case "herzFilter":S.herzFilter=v;rHerz();break;
+    case "herzFoto":HERZ_FOTO_ZIEL=id;$("#herzDatei").click();break;
     case "feedNeu":if(DB.feed&&!a.dataset.sure){a.dataset.sure="1";a.textContent="Wirklich neuen Link erstellen?";a.style.color="var(--coral)";break}a.disabled=true;await feedErstellen();break;
     case "feedCopy":{const u=DB.feed.url;try{await navigator.clipboard.writeText(u);toast("Link kopiert ✓")}catch(_){$("#feedUrl").select();toast("Link markiert – jetzt kopieren")}break}
     case "aboNeu":aboForm();break;
@@ -1221,6 +1329,7 @@ document.addEventListener("click",async e=>{
     case "icsImp":$("#icsFile").click();break;
   }
 });
+document.addEventListener("change",e=>{if(e.target.id==="herzDatei"&&e.target.files[0]){herzFotoSpeichern(e.target.files[0]);e.target.value=""}});
 document.addEventListener("submit",e=>{
   const f=e.target.closest("form[data-f]");if(!f)return;e.preventDefault();
   if(f.dataset.f==="todo"){const i=$("#qTodo"),t=i.value.trim();if(!t)return;DB.todos.push({id:uid(),u:Date.now(),titel:t,wer:S.filter||"",erledigt:false});changed();setTimeout(()=>$("#qTodo").focus(),0)}
