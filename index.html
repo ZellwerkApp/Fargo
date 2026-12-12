@@ -143,9 +143,17 @@ main{padding:8px 0 20px}
 .cal .wnav{margin:0 0 8px}
 .cal{padding:12px 6px 10px}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line)}
+.wkrow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line);min-height:96px;align-content:start}
+.wkrow .day{grid-row:1/-1;min-height:96px;border-bottom:0}
+.wkrow .day.lc{border-right:0}
+.bar{z-index:1;pointer-events:none;align-self:center;height:17px;margin:0 3px;border-radius:5px;background:var(--c);color:#fff;font-size:.6rem;font-weight:700;line-height:17px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar.l{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}
+.bar.r{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
+.bar.o{opacity:.45}
+.singles{z-index:1;pointer-events:none;display:flex;flex-direction:column;gap:2px;padding:2px 2px 7px;min-width:0}
 .grid .wd{text-align:center;font-size:.66rem;font-weight:700;color:var(--soft);padding:6px 0 5px;text-transform:uppercase;border-bottom:1px solid var(--line)}
 .day{border:0;border-bottom:1px solid var(--line);background:none;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:3px 2px 7px;gap:2px;position:relative;min-height:96px;min-width:0;text-align:left}
-.day:not(:nth-child(7n)){border-right:1px solid var(--line)}
+.day{border-right:1px solid var(--line)}
 .day .n{font-size:.78rem;font-weight:700;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:50%;margin:0 auto 1px}
 .day.o{opacity:.4}
 .day.we{background:color-mix(in srgb,var(--bg2) 55%,transparent)}
@@ -154,6 +162,7 @@ main{padding:8px 0 20px}
 .ev{display:block;font-size:.6rem;line-height:1.25;font-weight:600;padding:1px 3px;border-radius:4px;background:color-mix(in srgb,var(--c) 18%,var(--card));color:var(--ink);border-left:2px solid var(--c);overflow:hidden;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-height:calc(2.5em + 2px)}
 .ev.voll{background:var(--c);color:#fff;border-left-color:var(--c)}
 .ev.mehr{background:none;border:0;color:var(--soft);padding:0 3px;display:block}
+.singles.o{opacity:.45}
 .bars{display:flex;gap:2px;position:absolute;bottom:3px;left:3px}
 .bars i{width:8px;height:3px;border-radius:2px;background:var(--m)}
 @media(min-width:600px){.ev{font-size:.7rem}.day{min-height:104px}}
@@ -697,15 +706,37 @@ function slotBtn(d,slot){
 function rKal(){
   const v=$("#v-kalender"),t=today(),y=S.calY,m=S.calM;
   const first=iso(new Date(y,m,1)),start=monday(first),ms=mitglieder();
-  let g=["Mo","Di","Mi","Do","Fr","Sa","So"].map(x=>`<div class="wd">${x}</div>`).join("");
-  for(let i=0;i<42;i++){const d=add(start,i),dd=pd(d);if(i===35&&dd.getMonth()!==m)break;
-    const ts=[...termineAm(d).map(x=>({s:x.zeit||"",h:`<span class="ev${x.zeit?"":" voll"}" style="--c:${farbeVon(x)}">${x.wichtig?"★":""}${esc(x.titel)}</span>`})),
-      ...einzelDienste(d).map(({m:mm,x})=>({s:x.art==="frei"?"":x.start,h:`<span class="ev${x.art==="frei"?" voll":""}" style="--c:${mm.farbe}">${esc(mm.name)} ${x.art==="frei"?esc(x.titel||"frei"):kurz(x.start)+"–"+kurz(x.ende)}</span>`}))]
-      .sort((a,b)=>a.s.localeCompare(b.s)),max=ts.length>3?2:3;
-    const evs=ts.slice(0,max).map(x=>x.h).join("")+(ts.length>max?`<span class="ev mehr">+${ts.length-max}</span>`:"");
-    g+=`<button class="day${dd.getMonth()!==m?" o":""}${d===t?" t":""}${dd.getDay()%6===0?" we":""}" data-a="calDay" data-d="${d}" aria-label="${fmtLang(d)}"><span class="n">${dd.getDate()}</span>${evs}
-</button>`}
-  let o=`<div class="cal"><div class="wnav"><button class="ib" data-a="calMove" data-v="-1">‹</button><div class="t"><b>${MON[m]} ${y}</b>${y!==new Date().getFullYear()||m!==new Date().getMonth()?`<span><a href="#" data-a="calHeute" style="color:var(--coral);font-weight:600">zu heute</a></span>`:""}</div><button class="ib" data-a="calMove" data-v="1">›</button></div><div class="grid">${g}</div>
+  let g=`<div class="grid">${["Mo","Di","Mi","Do","Fr","Sa","So"].map(x=>`<div class="wd">${x}</div>`).join("")}</div>`;
+  const ende=iso(new Date(y,m+1,0));
+  for(let w=start;w<=ende;w=add(w,7)){
+    const tage=[...Array(7)].map((_,i)=>add(w,i)),wEnde=tage[6];
+    // Einträge je Tag sammeln
+    const proTag=tage.map(d=>[
+      ...termineAm(d).map(x=>({key:x.id,titel:(x.wichtig?"★":"")+x.titel,farbe:farbeVon(x),zeit:x.zeit||"",von:x.datum,bis:x.wdh==="nie"&&x.bis>x.datum?x.bis:""})),
+      ...einzelDienste(d).map(({m:mm,x})=>({key:"d:"+x.id,titel:`${mm.name} ${x.art==="frei"?(x.titel||"frei"):kurz(x.start)+"–"+kurz(x.ende)}`,farbe:mm.farbe,zeit:x.art==="frei"?"":x.start,von:x.datum,bis:x.bis>x.datum?x.bis:"",frei:x.art==="frei"}))]);
+    // mehrtägige Streifen
+    const spans=new Map();
+    proTag.forEach((L,i)=>L.forEach(x=>{if(!x.bis)return;if(!spans.has(x.key))spans.set(x.key,{...x,a:i,b:i});else spans.get(x.key).b=i}));
+    const S_=[...spans.values()].sort((p,q)=>p.a-q.a||p.von.localeCompare(q.von)||(q.b-q.a)-(p.b-p.a)||String(p.key).localeCompare(String(q.key)));
+    const lanes=[],MAXL=3;
+    for(const x of S_){let l=0;while(lanes[l]&&lanes[l].some(([a,b])=>!(x.b<a||x.a>b)))l++;x.l=l;(lanes[l]=lanes[l]||[]).push([x.a,x.b])}
+    const nL=Math.min(MAXL,lanes.length);
+    let row=`<div class="wkrow" style="grid-template-rows:28px ${nL?`repeat(${nL},19px) `:""}auto">`;
+    tage.forEach((d,i)=>{const dd=pd(d);
+      row+=`<button class="day${dd.getMonth()!==m?" o":""}${d===t?" t":""}${dd.getDay()%6===0?" we":""}${i===6?" lc":""}" style="grid-column:${i+1}" data-a="calDay" data-d="${d}" aria-label="${fmtLang(d)}"><span class="n">${dd.getDate()}</span></button>`});
+    for(const x of S_){if(x.l>=MAXL)continue;
+      const l=x.von<w,r=x.bis>wEnde,oo=pd(tage[x.a]).getMonth()!==m&&pd(tage[x.b]).getMonth()!==m;
+      row+=`<div class="bar${l?" l":""}${r?" r":""}${oo?" o":""}" style="--c:${x.farbe};grid-column:${x.a+1}/${x.b+2};grid-row:${x.l+2}">${esc(x.titel)}</div>`}
+    proTag.forEach((L,i)=>{
+      const versteckt=S_.filter(x=>x.l>=MAXL&&i>=x.a&&i<=x.b).length;
+      const ein=L.filter(x=>!x.bis).sort((p,q)=>p.zeit.localeCompare(q.zeit));
+      const belegt=S_.filter(x=>x.l<MAXL&&i>=x.a&&i<=x.b).length,platz=Math.max(1,3-belegt);
+      const max=ein.length+versteckt>platz?Math.max(0,platz-1):platz;
+      const h=ein.slice(0,max).map(x=>`<span class="ev${x.zeit?"":" voll"}" style="--c:${x.farbe}">${esc(x.titel)}</span>`).join("")+((ein.length-max+versteckt)>0?`<span class="ev mehr">+${ein.length-Math.min(max,ein.length)+versteckt}</span>`:"");
+      if(h)row+=`<div class="singles${pd(tage[i]).getMonth()!==m?" o":""}" style="grid-column:${i+1};grid-row:${nL+2}">${h}</div>`});
+    g+=row+`</div>`;
+  }
+  let o=`<div class="cal"><div class="wnav"><button class="ib" data-a="calMove" data-v="-1">‹</button><div class="t"><b>${MON[m]} ${y}</b>${y!==new Date().getFullYear()||m!==new Date().getMonth()?`<span><a href="#" data-a="calHeute" style="color:var(--coral);font-weight:600">zu heute</a></span>`:""}</div><button class="ib" data-a="calMove" data-v="1">›</button></div>${g}
 </div>
     <div class="mut" style="padding:8px 6px 0;text-align:center">Tag antippen für Details und neue Termine.</div>`;
   o+=`<div class="btns"><button class="btn alt wide" data-a="kalVerb">🔗 Mit Google, Apple & Co. verbinden</button></div>`;
