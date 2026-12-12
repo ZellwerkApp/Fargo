@@ -555,6 +555,30 @@ async function icsImport(file,art){
   changed();schliesse();toast(neu.length?`${neu.length} Termin${neu.length===1?"":"e"} übernommen ✓`:"Keine kommenden Termine in der Datei");
 }
 
+/* ---------- Hamburg: Schulferien & Feiertage ---------- */
+// Quelle: Ferienordnung der Behörde für Schule und Berufsbildung Hamburg (bis Schuljahr 2029/30)
+const HH_FERIEN=[["2025-12-17","2026-01-02","Weihnachtsferien"],["2026-01-30","","Halbjahrespause"],["2026-03-02","2026-03-13","Frühjahrsferien"],["2026-05-11","2026-05-15","Maiferien"],["2026-07-09","2026-08-19","Sommerferien"],
+ ["2026-10-19","2026-10-30","Herbstferien"],["2026-12-21","2027-01-01","Weihnachtsferien"],["2027-01-29","","Halbjahrespause"],["2027-03-01","2027-03-12","Frühjahrsferien"],["2027-05-07","2027-05-14","Maiferien"],["2027-07-01","2027-08-11","Sommerferien"],
+ ["2027-10-11","2027-10-22","Herbstferien"],["2027-12-20","2027-12-31","Weihnachtsferien"],["2028-01-28","","Halbjahrespause"],["2028-03-06","2028-03-17","Frühjahrsferien"],["2028-05-22","2028-05-26","Maiferien"],["2028-07-03","2028-08-11","Sommerferien"],
+ ["2028-10-02","2028-10-13","Herbstferien"],["2028-10-30","","Schulfreier Tag"],["2028-12-18","2028-12-29","Weihnachtsferien"],["2029-02-02","","Halbjahrespause"],["2029-03-05","2029-03-16","Frühjahrsferien"],["2029-05-11","2029-05-18","Maiferien"],["2029-07-02","2029-08-10","Sommerferien"],
+ ["2029-10-01","2029-10-12","Herbstferien"],["2029-12-21","2030-01-04","Weihnachtsferien"],["2030-02-01","","Halbjahrespause"],["2030-03-04","2030-03-15","Frühjahrsferien"],["2030-05-20","2030-05-24","Maiferien"],["2030-05-31","","Brückentag"],["2030-07-04","2030-08-14","Sommerferien"]];
+function ostern(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return iso(new Date(y,Math.floor(n/31)-1,n%31+1))}
+const FT_CACHE={};
+function feiertage(y){if(FT_CACHE[y])return FT_CACHE[y];const o=ostern(y),r={};
+  [[`${y}-01-01`,"Neujahr"],[add(o,-2),"Karfreitag"],[add(o,1),"Ostermontag"],[`${y}-05-01`,"Tag der Arbeit"],[add(o,39),"Christi Himmelfahrt"],[add(o,50),"Pfingstmontag"],
+   [`${y}-10-03`,"Tag der Deutschen Einheit"],[`${y}-10-31`,"Reformationstag"],[`${y}-12-25`,"1. Weihnachtstag"],[`${y}-12-26`,"2. Weihnachtstag"]].forEach(([d,n])=>r[d]=n);
+  return FT_CACHE[y]=r}
+const feiertag = s => feiertage(+s.slice(0,4))[s]||"";
+const ferienAm = s => HH_FERIEN.find(([a,b])=>s>=a&&s<=(b||a));
+const HH_FERIEN_FARBE="#6f84a3", HH_FEIERTAG_FARBE="#d2447f";
+function hamburgAm(s){
+  if(DB.einst&&DB.einst.hamburg===false)return [];
+  const o=[],ft=feiertag(s),fe=ferienAm(s);
+  if(ft)o.push({id:"hh:f:"+s,titel:ft,datum:s,bis:"",zeit:"",ende:"",ext:true,hh:true,art:"extern",wdh:"nie",wer:[],farbe:HH_FEIERTAG_FARBE,aboName:"Feiertag in Hamburg"});
+  if(fe)o.push({id:"hh:s:"+fe[0],serie:"hh:s:"+fe[0],titel:fe[2],datum:fe[0],bis:fe[1]||"",zeit:"",ende:"",ext:true,hh:true,art:"extern",wdh:"nie",wer:[],farbe:HH_FERIEN_FARBE,aboName:"Schulferien Hamburg"});
+  return o;
+}
+
 /* ---------- Logik ---------- */
 function trifft(t,s){
   if(!t.datum)return false; const w=t.wdh||"nie";
@@ -566,13 +590,13 @@ function trifft(t,s){
   if(w==="jahr")return s.slice(5)===t.datum.slice(5);
   return false;
 }
-const termineAm = s => [...live("termine").filter(t=>trifft(t,s)),...externAm(s)].sort((a,b)=>(a.zeit||"").localeCompare(b.zeit||""));
+const termineAm = s => [...hamburgAm(s),...live("termine").filter(t=>trifft(t,s)),...externAm(s)].sort((a,b)=>(a.zeit||"").localeCompare(b.zeit||""));
 const farbeVon = t => t.ext?(t.farbe||"var(--sky)"):C((ARTEN[t.art]||ARTEN.familie).c);
 function termineAb(s,tage){const o=[];for(let i=0;i<tage;i++){const d=add(s,i);for(const t of termineAm(d))if(!(t.wdh==="nie"&&t.bis&&d>t.datum&&i>0))o.push({t,d})}return o}
 function diensteAm(s,mid){
   const all=live("dienste").filter(d=>d.wer===mid);
   const ein=all.filter(d=>!d.rec&&d.datum&&s>=d.datum&&s<=(d.bis&&d.bis>=d.datum?d.bis:d.datum));
-  const L=ein.length?ein:all.filter(d=>d.rec&&(d.tage||[]).includes(wd(s))&&(!d.von||s>=d.von)&&(!d.bis||s<=d.bis));
+  const L=ein.length?ein:(feiertag(s)?[]:all.filter(d=>d.rec&&(d.tage||[]).includes(wd(s))&&(!d.von||s>=d.von)&&(!d.bis||s<=d.bis)&&!(d.ferienFrei&&ferienAm(s))));
   return L.sort((a,b)=>(a.start||"").localeCompare(b.start||""));
 }
 const istKita = id => {const m=mg(id);return !!m&&(m.kita===true||(m.kita!==false&&live("dienste").some(d=>d.wer===id&&/kita|krippe|tagesmutter/i.test(d.titel||""))))};
@@ -874,7 +898,7 @@ function dienstForm(d,art,tag){
   const basis={wer:w0,titel:frei?"Urlaub":taetigkeit(w0),art:frei?"frei":"arbeit",datum:tag||today(),start:"08:00",ende:"16:00",tage:[1,2,3,4,5]};
   const titelList=[...new Set(live("dienste").map(x=>x.titel).filter(Boolean).concat(["Arbeit","Frühdienst","Spätdienst","Schule","Homeoffice","Kita"]))];
   const felder=[{k:"wer",t:"member",l:"Wer?"},{k:"titel",t:"text",l:frei?"Grund":"Wo?",ph:frei?"":"z. B. Schule, Praxis, Homeoffice",list:frei?["Urlaub","Frei","Ferien","Krank","Elternzeit"]:titelList,half:1}];
-  if(rec)felder.push({k:"tage",t:"tage",l:"An diesen Tagen"},{k:"start",t:"time",l:"Beginn",half:1},{k:"ende",t:"time",l:"Ende",half:1},{k:"von",t:"date",l:"Gültig ab (optional)",half:1},{k:"bis",t:"date",l:"Gültig bis (optional)",half:1},{k:"hint",t:"hint",l:"Einzelne Dienste und Frei-Tage ersetzen den Plan an ihrem Tag."});
+  if(rec)felder.push({k:"tage",t:"tage",l:"An diesen Tagen"},{k:"start",t:"time",l:"Beginn",half:1},{k:"ende",t:"time",l:"Ende",half:1},{k:"von",t:"date",l:"Gültig ab (optional)",half:1},{k:"bis",t:"date",l:"Gültig bis (optional)",half:1},{k:"ferienFrei",t:"check",l:"Pausiert in den Hamburger Schulferien"},{k:"hint",t:"hint",l:"An Feiertagen in Hamburg entfällt der Plan automatisch. Einzelne Einträge und Frei-Tage ersetzen ihn an ihrem Tag."});
   else if(frei)felder.push({k:"datum",t:"date",l:"Von",half:1},{k:"bis",t:"date",l:"Bis",half:1},{k:"hint",t:"hint",l:"In diesem Zeitraum entfällt der regelmäßige Plan."});
   else felder.push({k:"datum",t:"date",l:"Datum",half:1},{k:"start",t:"time",l:"Beginn",half:1},{k:"ende",t:"time",l:"Ende",half:1},{k:"hint",t:"hint",l:"Ersetzt an diesem Tag den regelmäßigen Plan."});
   felder.push({k:"notiz",t:"text",l:"Notiz",ph:"optional"});
@@ -990,6 +1014,8 @@ function einstellungen(){
     <div class="card" style="padding:2px 14px">${ms.map(m=>`<div class="setrow">${av(m.id)}<div class="mid"><b>${esc(m.name)}</b></div><button class="btn ghost" data-a="mEdit" data-id="${m.id}">Bearbeiten</button></div>`).join("")||`<div class="setrow mut">Noch niemand angelegt.</div>`}</div>
     <div class="sec" style="--c:var(--sky)"><h2>Essensplan</h2></div>
     <div class="card"><label class="chk" style="padding:0"><input type="checkbox" id="optMittag" ${DB.einst.mittagWerktags?"checked":""}><span>Mittagessen auch Mo–Fr planen</span></label><div class="mut" style="margin-top:4px">Aus: unter der Woche nur Abendessen (z. B. weil das Kind in der Kita isst).</div></div>
+    <div class="sec" style="--c:var(--pink)"><h2>Hamburg</h2></div>
+    <div class="card"><label class="chk" style="padding:0"><input type="checkbox" id="optHH" ${DB.einst.hamburg!==false?"checked":""}><span>Hamburger Schulferien & Feiertage anzeigen</span></label><div class="mut" style="margin-top:4px">Ferien bis Sommer 2030, Feiertage für alle Jahre.</div></div>
     <div class="sec" style="--c:var(--mint)"><h2>Sync</h2></div>
     <div class="card"><div class="setrow" style="padding-top:0"><div class="mid"><b>${sy?"Mit GitHub verbunden":"Kein Sync"}</b><small>${esc(st)}</small></div></div>
     <div class="btns" style="margin-bottom:0">${sy?`<button class="btn soft" data-a="syncNow">Jetzt synchronisieren</button><button class="btn alt" data-a="tokNeu">Schlüssel ändern</button><button class="btn alt" data-a="abmelden">Gerät abmelden</button>`:`<button class="btn" data-a="setupNeuSync">Sync einrichten</button><button class="btn alt" data-a="setupJoin">Familie beitreten</button>`}</div></div>
@@ -999,6 +1025,7 @@ function einstellungen(){
     <div class="btns" style="margin-top:0"><button class="btn alt" data-a="export">⬇︎ Sicherung laden</button><button class="btn alt" data-a="import">⬆︎ Sicherung einspielen</button></div>
     <input type="file" id="impFile" accept="application/json,.json" hidden>
     <p class="mut" style="text-align:center;margin-top:18px">Fargo · ${esc(GH.owner)}/${esc(GH.repo)}</p>`);
+  $("#optHH").addEventListener("change",e=>{DB.einst={...DB.einst,hamburg:e.target.checked,u:Date.now()};changed()});
   $("#optMittag").addEventListener("change",e=>{DB.einst={...DB.einst,mittagWerktags:e.target.checked,u:Date.now()};changed()});
   $("#impFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.format!=="fargo")throw 0;DB=merge(d,DB);changed();toast("Sicherung eingespielt ✓");einstellungen()}catch(_){toast("Das ist keine Fargo-Sicherung")}});
 }
@@ -1066,7 +1093,9 @@ function aboForm(a){
       upsert("abos",{...a,...o});setTimeout(()=>{kalenderSheet();if(neu&&TOK)aboAbrufen()},10);return"__keep"},
     loeschen:neu?null:()=>{removeItem("abos",a.id);setTimeout(kalenderSheet,10)}});
 }
-function externInfo(id){
+function externInfo(id,d){
+  if(id.startsWith("hh:")){const e=hamburgAm(d||today()).find(x=>x.id===id);if(!e)return;
+    oeffne(kopf(e.titel)+`<div class="card"><b>${fmtLang(e.datum)}${e.bis?" – "+fmtLang(e.bis):""}</b><div class="mut">${e.aboName}</div></div><p class="mut">Ist fest in Fargo hinterlegt. Ausblenden: Einstellungen → „Hamburger Ferien & Feiertage anzeigen“.</p>`);return}
   const e=EXT.find(x=>"x:"+x.uid===id);if(!e)return;const a=live("abos").find(x=>x.id===e.abo);
   oeffne(kopf(e.titel)+`<div class="card"><b>${fmtLang(e.datum)}${e.bis?" – "+fmtLang(e.bis):""}</b><div class="mut">${e.zeit?zeitTxt(e.zeit,e.ende)+" Uhr":"ganztägig"}${e.ort?" · "+esc(e.ort):""}</div>
     ${e.notiz?`<p style="white-space:pre-line;margin:10px 0 0;font-size:.92rem">${esc(e.notiz)}</p>`:""}</div>
@@ -1139,7 +1168,7 @@ document.addEventListener("click",async e=>{
     case "aboJetzt":aboAbrufen();break;
     case "aboUebernehmen":{if(!a.dataset.sure){a.dataset.sure="1";a.textContent=`${aboUebernehmen(id)} Termine übernehmen und Abo beenden?`;a.style.color="var(--coral)";break}
       const n=aboUebernehmen(id,true);toast(`${n} Termine übernommen ✓ – jetzt in Fargo bearbeitbar`);kalenderSheet();break}
-    case "extern":externInfo(id);break;
+    case "extern":externInfo(id,d);break;
     case "icsExp":icsLaden();break;
     case "icsImp":$("#icsFile").click();break;
   }
