@@ -1154,7 +1154,7 @@ document.addEventListener("click",async e=>{
   if(pb){const p=pb.parentElement;if(p.dataset.multi==="1")pb.classList.toggle("on");else{p.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===pb))}return}
   const a=e.target.closest("[data-a]");if(!a)return;
   const {a:act,v,id,d}=a.dataset;
-  if(Date.now()-wischGemacht<400&&["calDay","dienst","arbTag","essen","termin","extern"].includes(act))return;
+  if(Date.now()-wischGemacht<400&&["calDay","dienst","arbTag","essen","termin","extern","todo","todoCheck","ekCheck","ekEdit"].includes(act))return;
   switch(act){
     case "tab":S.tab=v;ls("fargo_tab",v);schliesse();render();scrollTo(0,0);break;
     case "goListe":S.liste=v;S.tab="listen";ls("fargo_tab","listen");render();scrollTo(0,0);break;
@@ -1240,6 +1240,7 @@ function wischen(id,innerhalb,schritt){
 wischen("#v-kalender",".cal",r=>{S.calM+=r;if(S.calM<0){S.calM=11;S.calY--}if(S.calM>11){S.calM=0;S.calY++}rKal();return $("#v-kalender .cal")});
 wischen("#v-arbeit",null,r=>{S.arbW=add(S.arbW,7*r);rArbeit();return $("#v-arbeit")});
 wischen("#v-essen",null,r=>{S.essW=add(S.essW,7*r);rEssen();return $("#v-essen")});
+wischen("#v-listen",null,r=>{const neu=r>0?"einkauf":"todo";if(neu===S.liste)return null;S.liste=neu;rListen();return $("#v-listen")});
 let wischGemacht=0;
 
 /* ---------- Start ---------- */
