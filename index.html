@@ -189,8 +189,14 @@ main{padding:8px 0 20px}
 .wg-lbl span{font-size:.7rem;color:var(--soft)}
 .wg-day.t .wg-lbl b{color:var(--coral)}
 .wg-tr{position:relative;display:flex;flex-direction:column;gap:3px;background-image:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px calc(100% / var(--n)));border-right:1px solid var(--line)}
-.wg-ln{position:relative;height:20px}
-.wg-bar{position:absolute;top:0;bottom:0;border:0;border-radius:7px;background:var(--m);color:#fff;font-size:.68rem;font-weight:700;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;padding:0 4px;font-variant-numeric:tabular-nums;box-shadow:0 2px 6px -3px var(--m)}
+.wg-ln{position:relative;height:22px}
+.wg-now{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--coral);border-radius:2px;z-index:2;pointer-events:none}
+.wg-now::before{content:"";position:absolute;top:-3px;left:-3px;width:8px;height:8px;border-radius:50%;background:var(--coral)}
+.wg-info{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.74rem;color:var(--soft);margin-top:5px;line-height:1.3}
+.wg-info b{color:var(--ink);font-weight:700}
+.wg-info .warn{color:var(--coral);font-weight:700}
+.wg-info .warn b{color:var(--coral)}
+.wg-bar{position:absolute;top:0;bottom:0;border:0;border-radius:7px;background:var(--m);color:#fff;font-size:.66rem;justify-content:flex-start!important;font-weight:700;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;padding:0 4px;font-variant-numeric:tabular-nums;box-shadow:0 2px 6px -3px var(--m)}
 .wg-bar.frei{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--m) 30%,transparent) 0 5px,transparent 5px 10px);color:var(--ink);box-shadow:none;border:1px dashed var(--m)}
 
 /* Essen */
@@ -699,7 +705,7 @@ function rArbeit(){
   for(const m of alle){plan[m.id]=tage.map(d=>diensteAm(d,m.id));
     for(const L of plan[m.id])for(const x of L)if(x.art!=="frei"&&x.start){const a=mins(x.start);lo=Math.min(lo,a);hi=Math.max(hi,Math.min(1440,a+dauer(x.start,x.ende)))}}
   const ms=alle.filter(m=>plan[m.id].some(L=>L.length));
-  o+=`<div class="totals">${alle.map(m=>{const n=tage.reduce((a,d)=>a+arbeitMin(d,m.id),0);return `<div class="tot" style="border-color:color-mix(in srgb,${m.farbe} 45%,var(--line))">${av(m.id)}<div><b style="color:${m.farbe}">${fmtH(n)}</b><span>${esc(m.name)} · ${taetigkeit(m.id)}</span></div></div>`}).join("")}</div>`;
+  o+=`<div class="legendchips">${alle.map(m=>`<span class="chip" style="min-height:32px;border-color:color-mix(in srgb,${m.farbe} 50%,var(--line))">${av(m.id,1)}${esc(m.name)}${istKita(m.id)?" · Kita":""}</span>`).join("")}</div>`;
   if(!ms.length){o+=leer("Diese Woche ist nichts eingetragen","Lege unten feste Zeiten als regelmäßigen Plan an – z. B. Kita-Zeiten oder deinen Stundenplan.")}
   else{
     if(hi<=lo){lo=480;hi=960}
@@ -713,11 +719,13 @@ function rArbeit(){
         const bars=L.map(x=>{
           if(x.art==="frei")return `<button class="wg-bar frei" style="--m:${m.farbe};left:0;width:100%" data-a="dienst" data-id="${x.id}">${esc(x.titel||"frei")}</button>`;
           if(!x.start)return"";const a=mins(x.start),e=a+dauer(x.start,x.ende),l=pos(a),r=pos(Math.min(e,1440)),bw=Math.max(2,r-l);
-          return `<button class="wg-bar" style="--m:${m.farbe};left:${l}%;width:${bw}%" data-a="dienst" data-id="${x.id}" title="${esc(m.name)}: ${zeitTxt(x.start,x.ende)}">${bw>11?fmtH(dauer(x.start,x.ende)):""}</button>`}).join("");
+          return `<button class="wg-bar" style="--m:${m.farbe};left:${l}%;width:${bw}%" data-a="dienst" data-id="${x.id}" title="${esc(m.name)}: ${zeitTxt(x.start,x.ende)} ${esc(x.titel||"")}">${bw>17?kurz(x.start)+"–"+kurz(x.ende):""}${bw>42&&x.titel&&!/^(arbeit|kita)$/i.test(x.titel)?" · "+esc(x.titel):""}</button>`}).join("");
         return `<div class="wg-ln">${bars}</div>`}).join("");
-      o+=`<div class="wg-row wg-day${d===t?" t":""}"><button class="wg-lbl" data-a="arbTag" data-d="${d}"><b>${WT[wd(d)]}</b><span>${pd(d).getDate()}.${pd(d).getMonth()+1}.</span></button><div class="wg-tr" style="--n:${n}">${lanes}</div></div>`;
+      const jetzt=d===t?(()=>{const nd=new Date(),mm=nd.getHours()*60+nd.getMinutes();return mm/60>=lo&&mm/60<=hi?`<i class="wg-now" style="left:${pos(mm)}%"></i>`:""})():"";
+      const info=tagesInfo(d);
+      o+=`<div class="wg-row wg-day${d===t?" t":""}"><button class="wg-lbl" data-a="arbTag" data-d="${d}"><b>${WT[wd(d)]}</b><span>${pd(d).getDate()}.${pd(d).getMonth()+1}.</span></button><div class="wg-tr" style="--n:${n}">${jetzt}${lanes}</div>${info?`<div class="wg-info">${info}</div>`:""}</div>`;
     });
-    o+=`</div><div class="mut" style="padding:10px 4px 0">Balken antippen zum Ändern, Wochentag antippen für die genauen Uhrzeiten.</div>`;
+    o+=`</div><div class="mut" style="padding:10px 4px 0">Balken antippen zum Ändern · Wochentag antippen für alle Details. 🏠 = ab wann jemand zu Hause ist.</div>`;
   }
   o+=`<div class="btns"><button class="btn" data-a="newDienst">+ Einzeln</button><button class="btn soft" data-a="newRec">+ Regelmäßig</button><button class="btn alt" data-a="newFrei">🌴 Frei / Urlaub</button></div>`;
   const rec=live("dienste").filter(d=>d.rec).sort((a,b)=>(mg(a.wer)?.pos||0)-(mg(b.wer)?.pos||0));
@@ -726,6 +734,26 @@ function rArbeit(){
     return `<button class="item k" style="--c:${m?m.farbe:"var(--slate)"}" data-a="dienst" data-id="${d.id}">${av(d.wer)}<div class="mid"><h3>${esc(m?m.name:"?")} · ${esc(d.titel||taetigkeit(d.wer))}</h3><div class="sub">${tg} · ${zeitTxt(d.start,d.ende)} · ${fmtH(dauer(d.start,d.ende))} pro Tag${d.von||d.bis?` · ${d.von?"ab "+fmtD(d.von):""} ${d.bis?"bis "+fmtD(d.bis):""}`:""}</div></div></button>`}).join("")
     :leer("Noch kein fester Plan","Feste Arbeitszeiten (oder Kita-Zeiten) einmal als regelmäßigen Plan anlegen – einzelne Dienste und Urlaub ersetzen ihn an dem Tag.");
   v.innerHTML=o;
+}
+const kurz = t => t?t.replace(/^0/,""):"";
+function tagesInfo(d){
+  const ms=mitglieder(),erw=ms.filter(m=>!istKita(m.id)),kids=ms.filter(m=>istKita(m.id));
+  const info=m=>{const L=diensteAm(d,m.id),A=L.filter(x=>x.art!=="frei"&&x.start);
+    if(!A.length)return {frei:true,urlaub:L.some(x=>x.art==="frei"),von:null,bis:null};
+    const von=Math.min(...A.map(x=>mins(x.start))),bis=Math.max(...A.map(x=>mins(x.start)+dauer(x.start,x.ende)));return {frei:false,von,bis}};
+  const hm=m=>m>=1440?"24:00":`${Math.floor(m/60)}:${pad(m%60)}`;
+  const E=erw.map(m=>({m,...info(m)}));
+  const K=kids.map(m=>({m,...info(m)})).filter(k=>!k.frei);
+  if(!E.some(e=>!e.frei)&&!K.length)return "";
+  const teile=[];
+  teile.push("🏠 "+E.map(e=>`<b>${esc(e.m.name)}</b> ${e.frei?(e.urlaub?"frei":"ganztags"):"ab "+hm(e.bis)}`).join(" · "));
+  for(const k of K){
+    const bring=E.filter(e=>e.frei||e.von>=k.von).sort((a,b)=>(b.frei?9999:b.von)-(a.frei?9999:a.von))[0];
+    const hol=E.filter(e=>e.frei||e.bis<=k.bis).sort((a,b)=>(a.frei?-1:a.bis)-(b.frei?-1:b.bis))[0];
+    teile.push(`<span>🧸 ${esc(k.m.name)} bringen ${hm(k.von)}: ${bring?`<b>${esc(bring.m.name)}</b>`:`<span class="warn">niemand frei</span>`}</span>`);
+    teile.push(`<span>abholen ${hm(k.bis)}: ${hol?`<b>${esc(hol.m.name)}</b>`:`<span class="warn">niemand frei</span>`}</span>`);
+  }
+  return teile.map(x=>x.startsWith("<span")?x:`<span>${x}</span>`).join("");
 }
 function tagSheet(d){
   const ms=mitglieder(),rows=ms.map(m=>diensteAm(d,m.id).map(x=>shiftRow(m,x)).join("")).join("");
@@ -833,7 +861,7 @@ function dienstForm(d,art,tag){
   const w0=d.wer||ms[0]?.id||"";
   const basis={wer:w0,titel:frei?"Urlaub":taetigkeit(w0),art:frei?"frei":"arbeit",datum:tag||today(),start:"08:00",ende:"16:00",tage:[1,2,3,4,5]};
   const titelList=[...new Set(live("dienste").map(x=>x.titel).filter(Boolean).concat(["Arbeit","Frühdienst","Spätdienst","Schule","Homeoffice","Kita"]))];
-  const felder=[{k:"wer",t:"member",l:"Wer?"},{k:"titel",t:"text",l:frei?"Grund":"Bezeichnung",list:frei?["Urlaub","Frei","Ferien","Krank","Elternzeit"]:titelList,half:1}];
+  const felder=[{k:"wer",t:"member",l:"Wer?"},{k:"titel",t:"text",l:frei?"Grund":"Wo?",ph:frei?"":"z. B. Schule, Praxis, Homeoffice",list:frei?["Urlaub","Frei","Ferien","Krank","Elternzeit"]:titelList,half:1}];
   if(rec)felder.push({k:"tage",t:"tage",l:"An diesen Tagen"},{k:"start",t:"time",l:"Beginn",half:1},{k:"ende",t:"time",l:"Ende",half:1},{k:"von",t:"date",l:"Gültig ab (optional)",half:1},{k:"bis",t:"date",l:"Gültig bis (optional)",half:1},{k:"hint",t:"hint",l:"Einzelne Dienste und Frei-Tage ersetzen den Plan an ihrem Tag."});
   else if(frei)felder.push({k:"datum",t:"date",l:"Von",half:1},{k:"bis",t:"date",l:"Bis",half:1},{k:"hint",t:"hint",l:"In diesem Zeitraum entfällt der regelmäßige Plan."});
   else felder.push({k:"datum",t:"date",l:"Datum",half:1},{k:"start",t:"time",l:"Beginn",half:1},{k:"ende",t:"time",l:"Ende",half:1},{k:"hint",t:"hint",l:"Ersetzt an diesem Tag den regelmäßigen Plan."});
