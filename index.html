@@ -1028,7 +1028,7 @@ function kalenderSheet(){
     <div class="btns" style="margin-bottom:0"><button class="btn ghost" data-a="feedNeu">Link ersetzen (alter wird ungültig)</button></div></div>`;
   o+=`<div class="sec" style="--c:var(--sky)"><h2>Andere Kalender in Fargo</h2><button class="lnk" data-a="aboNeu">+ Kalender</button></div>
     <p class="mut" style="margin:-4px 2px 10px">z. B. dein Google-Kalender, der Kalender deiner Frau, Schul- oder Kita-Termine, Feiertage. Erscheinen in Fargo zum Ansehen (bearbeiten im Original).</p>`;
-  o+=abos.length?`<div class="card" style="padding:2px 14px">${abos.map(a=>`<div class="setrow"><span class="av" style="--m:${a.farbe}">🔗</span><div class="mid"><b>${esc(a.name)}</b><small>${esc(st(a.id))}</small></div><button class="btn ghost" data-a="aboEdit" data-id="${a.id}">Bearbeiten</button></div>`).join("")}</div>
+  o+=abos.length?`<div class="card" style="padding:2px 14px">${abos.map(a=>`<div class="setrow"><span class="av" style="--m:${a.farbe}">🔗</span><div class="mid"><b>${esc(a.name)}</b><small>${esc(st(a.id))}</small></div><button class="btn ghost" data-a="aboEdit" data-id="${a.id}">Bearbeiten</button></div>${EXT.some(e=>e.abo===a.id)?`<div style="padding:0 0 10px"><button class="btn soft wide" data-a="aboUebernehmen" data-id="${a.id}">In Fargo übernehmen (bearbeitbar)</button></div>`:""}`).join("")}</div>
     <div class="btns"><button class="btn soft wide" data-a="aboJetzt">Jetzt abrufen</button></div><p class="hint" style="text-align:center">Wird stündlich automatisch abgerufen${stand?` · zuletzt ${stand}`:""}.</p>`
     :`<div class="empty"><b>Noch kein Kalender verbunden</b>Mit „+ Kalender“ die iCal-Adresse eines Kalenders eintragen.</div>`;
   o+=`<details class="card" style="margin-top:10px"><summary style="font-weight:700;cursor:pointer">Einmalige Einrichtung dafür</summary><ol style="padding-left:18px;font-size:.9rem;margin:10px 0 0">
@@ -1046,6 +1046,16 @@ function kalenderSheet(){
   const ch=(id,k)=>{const el=$("#"+id);if(el)el.addEventListener("change",e=>{DB.feed={...DB.feed,[k]:e.target.checked,u:Date.now()};changed();setTimeout(kalenderSheet,10)})};
   ch("feedDienste","dienste");ch("feedEssen","essen");
   $("#icsFile").addEventListener("change",e=>{const f=e.target.files[0];if(f)icsImport(f,$("#impArt").value)});
+}
+function aboUebernehmen(id,sicher){
+  const a=live("abos").find(x=>x.id===id);if(!a)return;
+  const L=EXT.filter(e=>e.abo===id&&(e.bis||e.datum)>=add(today(),-30));
+  if(!sicher)return L.length;
+  let n=0;
+  for(const e of L){const tid="abo-"+hashStr(e.uid);if(DB.termine.some(x=>x.id===tid&&!x.del))continue;
+    DB.termine.push({id:tid,u:Date.now(),titel:e.titel,datum:e.datum,bis:e.bis||"",zeit:e.zeit||"",ende:e.ende||"",ort:e.ort||"",notiz:e.notiz||"",art:"familie",wdh:"nie",wer:[]});n++}
+  removeItem("abos",id);
+  return n;
 }
 function aboForm(a){
   a=a||{};const neu=!a.id;
@@ -1127,6 +1137,8 @@ document.addEventListener("click",async e=>{
     case "aboNeu":aboForm();break;
     case "aboEdit":aboForm({...live("abos").find(x=>x.id===id)});break;
     case "aboJetzt":aboAbrufen();break;
+    case "aboUebernehmen":{if(!a.dataset.sure){a.dataset.sure="1";a.textContent=`${aboUebernehmen(id)} Termine übernehmen und Abo beenden?`;a.style.color="var(--coral)";break}
+      const n=aboUebernehmen(id,true);toast(`${n} Termine übernommen ✓ – jetzt in Fargo bearbeitbar`);kalenderSheet();break}
     case "extern":externInfo(id);break;
     case "icsExp":icsLaden();break;
     case "icsImp":$("#icsFile").click();break;
