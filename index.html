@@ -675,21 +675,27 @@ function rKal(){
   const first=iso(new Date(y,m,1)),start=monday(first),ms=mitglieder();
   let g=["Mo","Di","Mi","Do","Fr","Sa","So"].map(x=>`<div class="wd">${x}</div>`).join("");
   for(let i=0;i<42;i++){const d=add(start,i),dd=pd(d);if(i===35&&dd.getMonth()!==m)break;
-    const ts=termineAm(d),w=ms.filter(x=>arbeitMin(d,x.id)>0),max=ts.length>3?2:3;
-    const evs=ts.slice(0,max).map(x=>`<span class="ev${x.zeit?"":" voll"}" style="--c:${farbeVon(x)}">${x.wichtig?"★":""}${esc(x.titel)}</span>`).join("")+(ts.length>max?`<span class="ev mehr">+${ts.length-max}</span>`:"");
+    const ts=[...termineAm(d).map(x=>({s:x.zeit||"",h:`<span class="ev${x.zeit?"":" voll"}" style="--c:${farbeVon(x)}">${x.wichtig?"★":""}${esc(x.titel)}</span>`})),
+      ...einzelDienste(d).map(({m:mm,x})=>({s:x.art==="frei"?"":x.start,h:`<span class="ev${x.art==="frei"?" voll":""}" style="--c:${mm.farbe}">${esc(mm.name)} ${x.art==="frei"?esc(x.titel||"frei"):kurz(x.start)+"–"+kurz(x.ende)}</span>`}))]
+      .sort((a,b)=>a.s.localeCompare(b.s)),max=ts.length>3?2:3;
+    const evs=ts.slice(0,max).map(x=>x.h).join("")+(ts.length>max?`<span class="ev mehr">+${ts.length-max}</span>`:"");
     g+=`<button class="day${dd.getMonth()!==m?" o":""}${d===t?" t":""}${dd.getDay()%6===0?" we":""}" data-a="calDay" data-d="${d}" aria-label="${fmtLang(d)}"><span class="n">${dd.getDate()}</span>${evs}
-      <span class="bars">${w.map(x=>`<i style="--m:${x.farbe}"></i>`).join("")}</span></button>`}
+</button>`}
   let o=`<div class="cal"><div class="wnav"><button class="ib" data-a="calMove" data-v="-1">‹</button><div class="t"><b>${MON[m]} ${y}</b>${y!==new Date().getFullYear()||m!==new Date().getMonth()?`<span><a href="#" data-a="calHeute" style="color:var(--coral);font-weight:600">zu heute</a></span>`:""}</div><button class="ib" data-a="calMove" data-v="1">›</button></div><div class="grid">${g}</div>
-    ${ms.length?`<div class="legend">${ms.map(x=>`<span><i style="--m:${x.farbe}"></i>${esc(x.name)} ${istKita(x.id)?"in der Kita":"arbeitet"}</span>`).join("")}</div>`:""}</div>
+</div>
     <div class="mut" style="padding:8px 6px 0;text-align:center">Tag antippen für Details und neue Termine.</div>`;
   o+=`<div class="btns"><button class="btn alt wide" data-a="kalVerb">🔗 Mit Google, Apple & Co. verbinden</button></div>`;
   v.innerHTML=o;
+}
+function einzelDienste(d){
+  const o=[];for(const m of mitglieder())for(const x of live("dienste"))if(x.wer===m.id&&!x.rec&&x.datum&&d>=x.datum&&d<=(x.bis&&x.bis>=x.datum?x.bis:x.datum))o.push({m,x});
+  return o;
 }
 function kalTag(s){
   const ms=mitglieder(),ts=termineAm(s);
   let o=kopf(fmtLang(s));
   o+=ts.length?ts.map(x=>terminItem(x,s,1)).join(""):`<div class="mut" style="padding:0 4px 10px">Keine Termine.</div>`;
-  const ws=ms.map(x=>diensteAm(s,x.id).map(d=>shiftRow(x,d)).join("")).join("");
+  const ws=einzelDienste(s).map(({m,x})=>shiftRow(m,x)).join("");
   if(ws)o+=`<div class="dcard">${ws}</div>`;
   const es=["mittag","abend"].map(sl=>essenAm(s,sl)).filter(Boolean);
   if(es.length)o+=es.map(e=>slotBtn(s,e.slot)).join("");
@@ -741,7 +747,7 @@ function rArbeit(){
     :leer("Noch kein fester Plan","Feste Arbeitszeiten (oder Kita-Zeiten) einmal als regelmäßigen Plan anlegen – einzelne Dienste und Urlaub ersetzen ihn an dem Tag.");
   v.innerHTML=o;
 }
-const kurz = t => t?t.replace(/^0/,""):"";
+const kurz = t => t?t.replace(/^0/,"").replace(/:00$/,""):"";
 function tagesInfo(d){
   const ms=mitglieder(),erw=ms.filter(m=>!istKita(m.id)),kids=ms.filter(m=>istKita(m.id));
   const info=m=>{const L=diensteAm(d,m.id),A=L.filter(x=>x.art!=="frei"&&x.start);
