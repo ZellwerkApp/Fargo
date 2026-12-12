@@ -331,6 +331,7 @@ const ARTEN = {
   geburtstag:{l:"Geburtstag",       i:"🎂", c:"--pink",f:"#d2447f"},
   freizeit:  {l:"Freizeit & Besuch",i:"🎈", c:"--mint",f:"#16a3c4"},
   arbeit:    {l:"Arbeit & Schule",  i:"💼", c:"--plum",f:"#8a4cd0"},
+  erinnerung:{l:"Erinnerung",       i:"🔔", c:"--slate",f:"#4a4458"},
   abfall:    {l:"Abfall",           i:"🗑️", c:"--slate",f:"#8b6a3e"},
   frei:      {l:"Ferien & frei",    i:"🌴", c:"--slate",f:"#6f84a3"}
 };
@@ -503,6 +504,7 @@ function icsEvent(o){
   if(o.ort)L.push("LOCATION:"+icsEsc(o.ort));
   if(o.notiz)L.push("DESCRIPTION:"+icsEsc(o.notiz));
   if(o.kat)L.push("CATEGORIES:"+icsEsc(o.kat));
+  if(o.alarm)L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsEsc(o.titel),"TRIGGER:"+(o.zeit?"PT0M":"PT9H"),"END:VALARM");
   L.push("END:VEVENT");return L;
 }
 function baueIcs(opt){
@@ -513,7 +515,7 @@ function baueIcs(opt){
     const a=ARTEN[x.art]||ARTEN.familie,wer=(x.wer||[]).map(name).filter(Boolean);
     let rr=FREQ[x.wdh]||"";if(rr&&x.wbis)rr+=";UNTIL="+(x.zeit?icsD(x.wbis)+"T225959Z":icsD(x.wbis));
     L.push(...icsEvent({uid:x.id+"@fargo",u:x.u,titel:(x.wichtig?"★ ":"")+(x.art==="geburtstag"?"🎂 ":"")+x.titel+(wer.length?` (${wer.join(", ")})`:""),
-      datum:x.datum,bis:x.wdh==="nie"&&x.bis>x.datum?x.bis:"",zeit:x.zeit,ende:x.ende,rrule:rr,ort:x.ort,notiz:x.notiz,kat:a.l}))}
+      datum:x.datum,bis:x.wdh==="nie"&&x.bis>x.datum?x.bis:"",zeit:x.zeit,ende:x.ende,rrule:rr,ort:x.ort,notiz:x.notiz,kat:a.l,alarm:x.art==="erinnerung"}))}
   if(opt.dienste!==false){const fertig=new Set();
     for(let i=-14;i<=120;i++){const d=add(t,i);for(const m of mitglieder())for(const x of diensteAm(d,m.id)){
       if(x.art==="frei"){if(fertig.has(x.id))continue;fertig.add(x.id);L.push(...icsEvent({uid:x.id+"@fargo",u:x.u,titel:`🌴 ${m.name}: ${x.titel||"frei"}`,datum:x.datum,bis:x.bis>x.datum?x.bis:"",notiz:x.notiz,kat:"Arbeit"}));continue}
