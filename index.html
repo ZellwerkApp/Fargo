@@ -58,7 +58,7 @@ button{cursor:pointer}
 
 main{padding:8px 0 20px}
 .view{display:none;animation:fade .22s ease}
-.view.on{display:block}
+.view.on{display:block;touch-action:pan-y}
 @keyframes vonRechts{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
 @keyframes vonLinks{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
@@ -1154,6 +1154,7 @@ document.addEventListener("click",async e=>{
   if(pb){const p=pb.parentElement;if(p.dataset.multi==="1")pb.classList.toggle("on");else{p.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===pb))}return}
   const a=e.target.closest("[data-a]");if(!a)return;
   const {a:act,v,id,d}=a.dataset;
+  if(Date.now()-wischGemacht<400&&["calDay","dienst","arbTag","essen","termin","extern"].includes(act))return;
   switch(act){
     case "tab":S.tab=v;ls("fargo_tab",v);schliesse();render();scrollTo(0,0);break;
     case "goListe":S.liste=v;S.tab="listen";ls("fargo_tab","listen");render();scrollTo(0,0);break;
@@ -1180,7 +1181,7 @@ document.addEventListener("click",async e=>{
     case "newTermin":terminForm(null,d||S.sel);break;
     case "termin":terminForm({...live("termine").find(x=>x.id===id)});break;
     case "calMove":{S.calM+=+v;if(S.calM<0){S.calM=11;S.calY--}if(S.calM>11){S.calM=0;S.calY++}rKal();break}
-    case "calDay":if(Date.now()-wischGemacht<400)break;S.sel=d;kalTag(d);break;
+    case "calDay":S.sel=d;kalTag(d);break;
     case "calHeute":e.preventDefault();{const n=new Date();S.calY=n.getFullYear();S.calM=n.getMonth()}rKal();break;
     case "arbMove":S.arbW=add(S.arbW,+v);rArbeit();break;
     case "essMove":S.essW=add(S.essW,+v);rEssen();break;
@@ -1225,15 +1226,20 @@ document.addEventListener("submit",e=>{
   else{const i=$("#qEk"),t=i.value.trim();if(!t)return;einkaufAdd(t);setTimeout(()=>$("#qEk").focus(),0)}
 });
 
-/* ---------- Wischen im Kalender ---------- */
-(()=>{const el=$("#v-kalender");let x0=null,y0=0,t0=0;
-  el.addEventListener("touchstart",e=>{if(e.touches.length!==1||!e.target.closest(".cal")){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
+/* ---------- Wischen: Monat / Woche wechseln ---------- */
+function wischen(id,innerhalb,schritt){
+  const el=$(id);let x0=null,y0=0,t0=0;
+  el.addEventListener("touchstart",e=>{if(e.touches.length!==1||(innerhalb&&!e.target.closest(innerhalb))||e.target.closest("input,textarea,.chips")){x0=null;return}
+    x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
   el.addEventListener("touchend",e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
     if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5||Date.now()-t0>800)return;
-    const r=dx<0?1:-1;S.calM+=r;if(S.calM<0){S.calM=11;S.calY--}if(S.calM>11){S.calM=0;S.calY++}
-    rKal();const c=el.querySelector(".cal");if(c){c.style.animation="none";c.offsetWidth;c.style.animation=(r>0?"vonRechts":"vonLinks")+" .22s ease"}
+    const r=dx<0?1:-1,ziel=schritt(r);
+    if(ziel){ziel.style.animation="none";ziel.offsetWidth;ziel.style.animation=(r>0?"vonRechts":"vonLinks")+" .22s ease"}
     wischGemacht=Date.now();},{passive:true});
-})();
+}
+wischen("#v-kalender",".cal",r=>{S.calM+=r;if(S.calM<0){S.calM=11;S.calY--}if(S.calM>11){S.calM=0;S.calY++}rKal();return $("#v-kalender .cal")});
+wischen("#v-arbeit",null,r=>{S.arbW=add(S.arbW,7*r);rArbeit();return $("#v-arbeit")});
+wischen("#v-essen",null,r=>{S.essW=add(S.essW,7*r);rEssen();return $("#v-essen")});
 let wischGemacht=0;
 
 /* ---------- Start ---------- */
