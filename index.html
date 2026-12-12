@@ -270,6 +270,7 @@ main{padding:8px 0 20px}
 <div class="modal" id="modal"><div class="sheet" id="mb"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="ical.js"></script>
 <script>
 /* =========================================================
    FARGO – Familienplaner
@@ -281,7 +282,7 @@ const GH = (()=>{const h=location.hostname,p=location.pathname.split("/").filter
   return h.endsWith(".github.io")?{...base,owner:h.split(".")[0],repo:p[0]||"Fargo"}:{...base,owner:"ZellwerkApp",repo:"Fargo"}})();
 const ITER = 310000;
 const K = {db:"fargo_db",pw:"fargo_pw",tok:"fargo_tok",dirty:"fargo_dirty",setup:"fargo_setup",hist:"fargo_hist"};
-const COLLS = ["mitglieder","termine","dienste","todos","einkauf","essen"];
+const COLLS = ["mitglieder","termine","dienste","todos","einkauf","essen","abos"];
 const FARBEN = ["#ef5a4f","#14967c","#e09a00","#2f74d6","#8a4cd0","#d2447f","#1597b8","#6b8a1f"];
 const WT=["So","Mo","Di","Mi","Do","Fr","Sa"], WTL=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 const MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
@@ -294,6 +295,7 @@ const ARTEN = {
   arbeit:    {l:"Arbeit & Schule",  i:"💼", c:"--plum"},
   frei:      {l:"Ferien & frei",    i:"🌴", c:"--slate"}
 };
+const EXTERN = "extern.enc.json";
 const WDH = [["nie","Einmalig"],["woche","Jede Woche"],["2woche","Alle 2 Wochen"],["monat","Jeden Monat"],["jahr","Jedes Jahr"]];
 const KATS = [
   ["Obst & Gemüse","🥕","apfel äpfel banane birne tomate tomaten gurke salat paprika zwiebel knoblauch kartoffel möhre möhren karotte zucchini brokkoli spinat beeren erdbeer heidelbeer himbeer trauben zitrone limette orange mandarine clementine avocado pilze champignon lauch porree kohl blumenkohl kohlrabi obst gemüse kräuter petersilie basilikum schnittlauch ingwer kiwi mango melone ananas kürbis süßkartoffel rucola radieschen sellerie aubergine mais"],
@@ -334,7 +336,7 @@ function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");c
 const C = v => `var(${v})`, CB = v => `var(${v}bg)`;
 
 /* ---------- Daten ---------- */
-const EMPTY = () => ({format:"fargo",v:1,mitglieder:[],termine:[],dienste:[],todos:[],einkauf:[],essen:[],einst:{u:0,mittagWerktags:false}});
+const EMPTY = () => ({format:"fargo",v:1,mitglieder:[],termine:[],dienste:[],todos:[],einkauf:[],essen:[],abos:[],einst:{u:0,mittagWerktags:false},feed:null});
 let DB = (()=>{try{const d=JSON.parse(ls(K.db)||"null");if(d&&d.format==="fargo")return Object.assign(EMPTY(),d)}catch(e){}return EMPTY()})();
 let PW = ls(K.pw), TOK = ls(K.tok), DIRTY = ls(K.dirty)==="1";
 const live = k => (DB[k]||[]).filter(x=>!x.del);
@@ -351,6 +353,7 @@ function merge(a,b){
   for(const k of COLLS){const m=new Map();for(const x of [...(a[k]||[]),...(b[k]||[])]){const o=m.get(x.id);if(!o||(x.u||0)>(o.u||0))m.set(x.id,x)}
     r[k]=[...m.values()].filter(x=>!(x.del&&(x.u||0)<alt))}
   r.einst=((a.einst&&a.einst.u)||0)>=((b.einst&&b.einst.u)||0)?(a.einst||r.einst):b.einst;
+  r.feed=((a.feed&&a.feed.u)||0)>=((b.feed&&b.feed.u)||0)?(a.feed||null):(b.feed||null);
   return r;
 }
 
@@ -374,11 +377,11 @@ async function entschluesseln(f,pw){
   catch(e){throw new Error("Familien-Passwort stimmt nicht")}}
 
 /* ---------- GitHub-Sync ---------- */
-const API = () => `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${GH.datei}`;
+const API = d => `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${d||GH.datei}`;
 const ghH = tok => ({Authorization:"Bearer "+tok,Accept:"application/vnd.github+json"});
 function ghFehler(r,j){const e=new Error(r.status===401||r.status===403?"GitHub-Schlüssel ungültig oder ohne Schreibrecht":r.status===404?"Repository nicht gefunden":(j&&j.message)||"GitHub-Fehler "+r.status);e.status=r.status;return e}
-async function ghGet(tok){
-  const r=await fetch(API()+"?ref="+GH.branch+"&t="+Date.now(),{headers:tok?ghH(tok):{Accept:"application/vnd.github+json"},cache:"no-store"});
+async function ghGet(tok,datei){
+  const r=await fetch(API(datei)+"?ref="+GH.branch+"&t="+Date.now(),{headers:tok?ghH(tok):{Accept:"application/vnd.github+json"},cache:"no-store"});
   if(r.status===404)return null;
   const j=await r.json().catch(()=>null); if(!r.ok)throw ghFehler(r,j);
   let txt=j.content?atob(j.content.replace(/\s/g,"")):null;
@@ -417,11 +420,113 @@ async function sync(){
       catch(e){if((e.status===409||e.status===422)&&i<2)continue;throw e}
     }
     SYNC.last=Date.now(); setSync("ok");
+    if(live("abos").length&&Date.now()-EXTT>120000)ladeExtern();
+    feedPush().catch(()=>{});
   }catch(e){setSync("err",e.message||String(e));}
   finally{SYNC.busy=false;if(SYNC.again){SYNC.again=false;sync()}}
 }
 setInterval(()=>{if(document.visibilityState==="visible")sync()},30000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){render();sync()}});
+
+/* ---------- Externe Kalender (Abos) ---------- */
+let EXT=[],EXTSTAT=[],EXTSTAND="",EXTT=0;
+try{const c=JSON.parse(ls("fargo_ext")||"null");if(c){EXT=c.events||[];EXTSTAT=c.status||[];EXTSTAND=c.stand||""}}catch(e){}
+async function ladeExtern(){
+  EXTT=Date.now();
+  try{const r=await ghGet(TOK,EXTERN);if(!r)return;const p=await entschluesseln(r.file,PW);
+    EXT=p.events||[];EXTSTAT=p.status||[];EXTSTAND=p.stand||"";ls("fargo_ext",JSON.stringify(p));render()}catch(e){}
+}
+function externAm(s){
+  const abos=new Map(live("abos").map(a=>[a.id,a]));
+  return EXT.filter(e=>abos.has(e.abo)&&s>=e.datum&&s<=(e.bis||e.datum)).map(e=>({...e,id:"x:"+e.uid,ext:true,art:"extern",wdh:"nie",wer:[],farbe:abos.get(e.abo).farbe,aboName:abos.get(e.abo).name}));
+}
+async function aboAbrufen(){
+  if(!TOK)return toast("Erst Sync einrichten");
+  const r=await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}/actions/workflows/abos.yml/dispatches`,{method:"POST",headers:ghH(TOK),body:JSON.stringify({ref:GH.branch})});
+  if(r.status===204){toast("Abruf gestartet – dauert etwa eine Minute");setTimeout(ladeExtern,75000);setTimeout(ladeExtern,150000)}
+  else toast(r.status===403||r.status===404?"Dem GitHub-Schlüssel fehlt „Actions: Read and write“ – der Abruf läuft trotzdem stündlich von selbst.":"Abruf ging nicht ("+r.status+")");
+}
+
+/* ---------- Kalender-Abo (Fargo → Google/Apple/Outlook) ---------- */
+const icsEsc = s => String(s||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
+function icsFold(l){const out=[];let cur="",n=0;for(const ch of l){const b=te.encode(ch).length;if(n+b>74){out.push(cur);cur=" "+ch;n=1+b}else{cur+=ch;n+=b}}out.push(cur);return out.join("\r\n")}
+const icsD = s => s.replace(/-/g,"");
+const icsDT = (s,t) => `${icsD(s)}T${t.replace(":","")}00`;
+const icsStamp = u => new Date(u||Date.now()).toISOString().replace(/[-:]/g,"").replace(/\.\d+/,"");
+const VTZ = ["BEGIN:VTIMEZONE","TZID:Europe/Berlin","BEGIN:DAYLIGHT","TZOFFSETFROM:+0100","TZOFFSETTO:+0200","TZNAME:CEST","DTSTART:19700329T020000","RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU","END:DAYLIGHT","BEGIN:STANDARD","TZOFFSETFROM:+0200","TZOFFSETTO:+0100","TZNAME:CET","DTSTART:19701025T030000","RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU","END:STANDARD","END:VTIMEZONE"];
+function icsEvent(o){
+  const L=["BEGIN:VEVENT","UID:"+o.uid,"DTSTAMP:"+icsStamp(o.u),"SUMMARY:"+icsEsc(o.titel)];
+  if(!o.zeit){L.push("DTSTART;VALUE=DATE:"+icsD(o.datum),"DTEND;VALUE=DATE:"+icsD(add(o.bis||o.datum,1)))}
+  else{const endDat=o.bis||(o.ende&&o.ende<=o.zeit?add(o.datum,1):o.datum);let ende=o.ende;
+    if(!ende){const m=mins(o.zeit)+60;ende=`${pad(Math.floor(m/60)%24)}:${pad(m%60)}`}
+    L.push("DTSTART;TZID=Europe/Berlin:"+icsDT(o.datum,o.zeit),"DTEND;TZID=Europe/Berlin:"+icsDT(!o.ende&&mins(o.zeit)>=1380?add(o.datum,1):endDat,ende))}
+  if(o.rrule)L.push("RRULE:"+o.rrule);
+  if(o.ort)L.push("LOCATION:"+icsEsc(o.ort));
+  if(o.notiz)L.push("DESCRIPTION:"+icsEsc(o.notiz));
+  if(o.kat)L.push("CATEGORIES:"+icsEsc(o.kat));
+  L.push("END:VEVENT");return L;
+}
+function baueIcs(opt){
+  opt=opt||DB.feed||{};const t=today(),name=id=>mg(id)?.name||"";
+  const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Fargo//Familienplaner//DE","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:Fargo","X-WR-TIMEZONE:Europe/Berlin","REFRESH-INTERVAL;VALUE=DURATION:PT1H","X-PUBLISHED-TTL:PT1H",...VTZ];
+  const FREQ={woche:"FREQ=WEEKLY",["2woche"]:"FREQ=WEEKLY;INTERVAL=2",monat:"FREQ=MONTHLY",jahr:"FREQ=YEARLY"};
+  for(const x of live("termine")){if(!x.datum)continue;
+    const a=ARTEN[x.art]||ARTEN.familie,wer=(x.wer||[]).map(name).filter(Boolean);
+    let rr=FREQ[x.wdh]||"";if(rr&&x.wbis)rr+=";UNTIL="+(x.zeit?icsD(x.wbis)+"T225959Z":icsD(x.wbis));
+    L.push(...icsEvent({uid:x.id+"@fargo",u:x.u,titel:(x.wichtig?"★ ":"")+(x.art==="geburtstag"?"🎂 ":"")+x.titel+(wer.length?` (${wer.join(", ")})`:""),
+      datum:x.datum,bis:x.wdh==="nie"&&x.bis>x.datum?x.bis:"",zeit:x.zeit,ende:x.ende,rrule:rr,ort:x.ort,notiz:x.notiz,kat:a.l}))}
+  if(opt.dienste!==false){const fertig=new Set();
+    for(let i=-14;i<=120;i++){const d=add(t,i);for(const m of mitglieder())for(const x of diensteAm(d,m.id)){
+      if(x.art==="frei"){if(fertig.has(x.id))continue;fertig.add(x.id);L.push(...icsEvent({uid:x.id+"@fargo",u:x.u,titel:`🌴 ${m.name}: ${x.titel||"frei"}`,datum:x.datum,bis:x.bis>x.datum?x.bis:"",notiz:x.notiz,kat:"Arbeit"}));continue}
+      if(!x.start)continue;
+      L.push(...icsEvent({uid:`${x.id}-${d}@fargo`,u:x.u,titel:`💼 ${m.name}: ${x.titel||"Arbeit"}`,datum:d,zeit:x.start,ende:x.ende,notiz:x.notiz,kat:"Arbeit"}))}}}
+  if(opt.essen){for(const e of live("essen")){if(e.datum<add(t,-14)||!e.gericht)continue;const mi=e.slot==="mittag";
+    L.push(...icsEvent({uid:e.id+"@fargo",u:e.u,titel:`🍽 ${e.gericht}${e.koch&&name(e.koch)?` (kocht: ${name(e.koch)})`:""}`,datum:e.datum,zeit:mi?"12:00":"18:00",ende:mi?"12:45":"18:45",notiz:e.zutaten?"Zutaten: "+e.zutaten:"",kat:"Essen"}))}}
+  L.push("END:VCALENDAR");
+  return L.map(icsFold).join("\r\n")+"\r\n";
+}
+const hashStr = s => {let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)+s.length};
+async function feedPush(force){
+  const f=DB.feed;if(!f||!f.id||!TOK)return;
+  const ics=baueIcs(f),k="fargo_feed_"+f.id,h=hashStr(ics);
+  if(!force&&ls(k)===h)return;
+  const r=await fetch("https://api.github.com/gists/"+f.id,{method:"PATCH",headers:ghH(TOK),body:JSON.stringify({files:{"fargo.ics":{content:ics}}})});
+  if(r.ok){ls(k,h);FEEDERR=""}else FEEDERR=r.status===403||r.status===404?"Dem GitHub-Schlüssel fehlt „Gists: Read and write“":"Fehler "+r.status;
+}
+let FEEDERR="";
+async function feedErstellen(){
+  if(!TOK||!PW)return toast("Erst Sync einrichten");
+  const alt=DB.feed;
+  const r=await fetch("https://api.github.com/gists",{method:"POST",headers:ghH(TOK),body:JSON.stringify({description:"Fargo Kalender-Abo",public:false,files:{"fargo.ics":{content:baueIcs(alt||{dienste:true,essen:false})}}})});
+  if(!r.ok){toast(r.status===403||r.status===404||r.status===401?"Dem GitHub-Schlüssel fehlt die Berechtigung „Gists: Read and write“ (siehe Hinweis unten).":"GitHub-Fehler "+r.status);return}
+  const j=await r.json();
+  if(alt&&alt.id)fetch("https://api.github.com/gists/"+alt.id,{method:"DELETE",headers:ghH(TOK)}).catch(()=>{});
+  DB.feed={id:j.id,url:`https://gist.githubusercontent.com/${j.owner.login}/${j.id}/raw/fargo.ics`,dienste:alt?alt.dienste!==false:true,essen:alt?!!alt.essen:false,u:Date.now()};
+  ls("fargo_feed_"+j.id,hashStr(baueIcs(DB.feed)));changed();kalenderSheet();toast(alt?"Neuer Link erstellt – der alte funktioniert nicht mehr":"Abo-Link erstellt ✓");
+}
+function icsLaden(){
+  const b=new Blob([baueIcs({dienste:true,essen:false})],{type:"text/calendar"}),u=URL.createObjectURL(b),l=document.createElement("a");
+  l.href=u;l.download=`fargo-${today()}.ics`;l.click();setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+async function icsImport(file,art){
+  const txt=await file.text();if(!/BEGIN:VCALENDAR/i.test(txt))return toast("Das ist keine .ics-Datei");
+  const {events}=FargoICS.parse(txt),t=today(),neu=[];
+  const einfach={WEEKLY:"woche",MONTHLY:"monat",YEARLY:"jahr"};
+  for(const e of events){if(e.recurrenceId||e.status==="CANCELLED")continue;
+    const r=e.rrule,id="ics-"+hashStr(e.uid);
+    let wdh="nie";
+    if(r){const f=(r.FREQ||"").toUpperCase(),iv=+(r.INTERVAL||1),simpel=!r.COUNT&&!r.BYMONTHDAY&&(!r.BYDAY||(f==="WEEKLY"&&r.BYDAY.split(",").length===1));
+      if(simpel&&einfach[f]&&(iv===1||(f==="WEEKLY"&&iv===2)))wdh=iv===2?"2woche":einfach[f];
+      else{for(const x of FargoICS.expand([e],t,add(t,365)))neu.push({id:"ics-"+hashStr(x.uid),titel:x.titel,datum:x.datum,bis:x.bis,zeit:x.zeit,ende:x.ende,ort:x.ort,notiz:x.notiz,art,wdh:"nie",wer:[]});continue}}
+    const [x]=FargoICS.expand([{...e,rrule:null}],"1900-01-01","2999-12-31");if(!x)continue;
+    if(wdh==="nie"&&(x.bis||x.datum)<add(t,-31))continue;
+    const until=r&&r.UNTIL?(FargoICS.zeitwert(r.UNTIL)||{}).date:"";
+    if(until&&until<t)continue;
+    neu.push({id,titel:x.titel,datum:x.datum,bis:wdh==="nie"?x.bis:"",zeit:x.zeit,ende:x.ende,ort:x.ort,notiz:x.notiz,art,wdh,wbis:until||"",wer:[]});
+  }
+  for(const o of neu){o.u=Date.now();const i=DB.termine.findIndex(x=>x.id===o.id);if(i>=0)DB.termine[i]=o;else DB.termine.push(o)}
+  changed();schliesse();toast(neu.length?`${neu.length} Termin${neu.length===1?"":"e"} übernommen ✓`:"Keine kommenden Termine in der Datei");
+}
 
 /* ---------- Logik ---------- */
 function trifft(t,s){
@@ -434,7 +539,8 @@ function trifft(t,s){
   if(w==="jahr")return s.slice(5)===t.datum.slice(5);
   return false;
 }
-const termineAm = s => live("termine").filter(t=>trifft(t,s)).sort((a,b)=>(a.zeit||"").localeCompare(b.zeit||""));
+const termineAm = s => [...live("termine").filter(t=>trifft(t,s)),...externAm(s)].sort((a,b)=>(a.zeit||"").localeCompare(b.zeit||""));
+const farbeVon = t => t.ext?(t.farbe||"var(--sky)"):C((ARTEN[t.art]||ARTEN.familie).c);
 function termineAb(s,tage){const o=[];for(let i=0;i<tage;i++){const d=add(s,i);for(const t of termineAm(d))if(!(t.wdh==="nie"&&t.bis&&d>t.datum&&i>0))o.push({t,d})}return o}
 function diensteAm(s,mid){
   const all=live("dienste").filter(d=>d.wer===mid);
@@ -490,12 +596,12 @@ function render(){
   ({heute:rHeute,kalender:rKal,arbeit:rArbeit,listen:rListen,essen:rEssen})[S.tab]();
 }
 function terminItem(t,d,ohneDatum){
-  const a=ARTEN[t.art]||ARTEN.familie, al=alter(t,d);
+  const a=t.ext?{i:"🔗"}:(ARTEN[t.art]||ARTEN.familie), al=alter(t,d), col=farbeVon(t), colb=`color-mix(in srgb,${col} 16%,var(--card))`;
   const mehr=t.wdh==="nie"&&t.bis&&t.bis>t.datum?` · bis ${fmtD(t.bis)}`:"";
-  return `<button class="item k" style="--c:${C(a.c)}" data-a="termin" data-id="${t.id}" data-d="${d}">
-    ${ohneDatum?"":`<div class="when" style="--c:${C(a.c)};--cb:${CB(a.c)}"><b>${pd(d).getDate()}</b><span>${WT[wd(d)]}</span></div>`}
+  return `<button class="item k" style="--c:${col}" data-a="${t.ext?"extern":"termin"}" data-id="${esc(t.id)}" data-d="${d}">
+    ${ohneDatum?"":`<div class="when" style="--c:${col};--cb:${colb}"><b>${pd(d).getDate()}</b><span>${WT[wd(d)]}</span></div>`}
     <div class="mid"><h3>${t.wichtig?'<span class="star">★ </span>':""}${esc(t.titel)}${al>0?` <span class="mut">(${al})</span>`:""}</h3>
-    <div class="sub">${a.i} ${[t.zeit?zeitTxt(t.zeit,t.ende)+" Uhr":"ganztägig",t.ort].filter(Boolean).map(esc).join(" · ")}${mehr}</div></div>${avs(t.wer)}</button>`;
+    <div class="sub">${a.i} ${[t.zeit?zeitTxt(t.zeit,t.ende)+" Uhr":"ganztägig",t.ort].filter(Boolean).map(esc).join(" · ")}${mehr}${t.ext?` · ${esc(t.aboName)}`:""}</div></div>${avs(t.wer)}</button>`;
 }
 function todoItem(t){
   const d=t.faellig, ue=d&&d<today()&&!t.erledigt;
@@ -542,7 +648,7 @@ function rKal(){
   for(let i=0;i<42;i++){const d=add(start,i),dd=pd(d);if(i===35&&dd.getMonth()!==m)break;
     const ts=termineAm(d).slice(0,3),w=ms.filter(x=>arbeitMin(d,x.id)>0);
     g+=`<button class="day${dd.getMonth()!==m?" o":""}${d===t?" t":""}${d===S.sel?" s":""}${dd.getDay()%6===0?" we":""}" data-a="calDay" data-d="${d}"><span class="n">${dd.getDate()}</span>
-      <span class="dots">${ts.map(x=>`<i style="--c:${C((ARTEN[x.art]||ARTEN.familie).c)}"></i>`).join("")}</span>
+      <span class="dots">${ts.map(x=>`<i style="--c:${farbeVon(x)}"></i>`).join("")}</span>
       <span class="bars">${w.map(x=>`<i style="--m:${x.farbe}"></i>`).join("")}</span></button>`}
   let o=`<div class="cal"><div class="wnav"><button class="ib" data-a="calMove" data-v="-1">‹</button><div class="t"><b>${MON[m]} ${y}</b></div><button class="ib" data-a="calMove" data-v="1">›</button></div><div class="grid">${g}</div>
     ${ms.length?`<div class="legend">${ms.map(x=>`<span><i style="--m:${x.farbe}"></i>${esc(x.name)} arbeitet</span>`).join("")}</div>`:""}</div>`;
@@ -554,8 +660,9 @@ function rKal(){
   const es=["mittag","abend"].map(sl=>essenAm(s,sl)).filter(Boolean);
   if(es.length)o+=es.map(e=>slotBtn(s,e.slot)).join("");
   o+=`<div class="sec" style="--c:var(--plum)"><h2>Demnächst</h2></div>`;
-  const seen=new Set(),up=termineAb(add(s,1),60).filter(({t:x})=>{if(x.wdh==="nie"||x.wdh==="jahr")return true;if(seen.has(x.id))return false;seen.add(x.id);return true}).slice(0,12);
+  const seen=new Set(),up=termineAb(add(s,1),60).filter(({t:x})=>{const k=x.serie||x.id;if((x.wdh==="nie"&&!x.serie)||x.wdh==="jahr")return true;if(seen.has(k))return false;seen.add(k);return true}).slice(0,12);
   o+=up.length?up.map(({t:x,d})=>terminItem(x,d)).join(""):leer("Nichts geplant","In den nächsten Wochen stehen keine Termine an.");
+  o+=`<div class="btns"><button class="btn alt wide" data-a="kalVerb">🔗 Mit Google, Apple & Co. verbinden</button></div>`;
   v.innerHTML=o;
 }
 function shiftRow(m,d){
@@ -799,6 +906,8 @@ function einstellungen(){
     <div class="sec" style="--c:var(--mint)"><h2>Sync</h2></div>
     <div class="card"><div class="setrow" style="padding-top:0"><div class="mid"><b>${sy?"Mit GitHub verbunden":"Kein Sync"}</b><small>${esc(st)}</small></div></div>
     <div class="btns" style="margin-bottom:0">${sy?`<button class="btn soft" data-a="syncNow">Jetzt synchronisieren</button><button class="btn alt" data-a="tokNeu">Schlüssel ändern</button><button class="btn alt" data-a="abmelden">Gerät abmelden</button>`:`<button class="btn" data-a="setupNeuSync">Sync einrichten</button><button class="btn alt" data-a="setupJoin">Familie beitreten</button>`}</div></div>
+    <div class="sec" style="--c:var(--plum)"><h2>Kalender</h2></div>
+    <div class="btns" style="margin-top:0"><button class="btn alt wide" data-a="kalVerb">🔗 Mit Google, Apple & Co. verbinden</button></div>
     <div class="sec" style="--c:var(--sun)"><h2>Sicherung</h2></div>
     <div class="btns" style="margin-top:0"><button class="btn alt" data-a="export">⬇︎ Sicherung laden</button><button class="btn alt" data-a="import">⬆︎ Sicherung einspielen</button></div>
     <input type="file" id="impFile" accept="application/json,.json" hidden>
@@ -808,6 +917,63 @@ function einstellungen(){
 }
 function tokNeu(){
   oeffne(kopf("GitHub-Schlüssel ändern")+`<div class="fgrid"><label class="fld"><span>Neuer Schlüssel</span><input id="nTok" type="password" placeholder="github_pat_…"></label><p class="hint">Der neue Schlüssel wird verschlüsselt gespeichert und gilt dann für alle Geräte.</p></div><div class="btns"><button class="btn wide" data-a="tokGo">Speichern</button></div>`);
+}
+
+/* ---------- Kalender verbinden ---------- */
+function kalenderSheet(){
+  const sy=PW&&TOK,f=DB.feed,abos=live("abos");
+  const st=id=>{const x=EXTSTAT.find(s=>s.id===id);return !x?"wartet auf den ersten Abruf":x.ok?`${x.n} Termine`:"Fehler: "+x.msg};
+  const stand=EXTSTAND?new Date(EXTSTAND).toLocaleString("de-DE",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+  let o=kopf("Kalender verbinden");
+  o+=`<div class="sec first" style="--c:var(--coral)"><h2>Fargo im Handy-Kalender</h2></div>
+    <p class="mut" style="margin:-4px 2px 10px">Fargo-Termine${f&&f.dienste===false?"":", Arbeitszeiten"}${f&&f.essen?" und Essen":""} erscheinen als eigener Kalender in Google, Apple oder Outlook – und aktualisieren sich von selbst.</p>`;
+  if(!sy)o+=`<div class="card mut">Dafür muss zuerst der Sync eingerichtet sein (Einstellungen → Sync).</div>`;
+  else if(!f)o+=`<div class="btns" style="margin-top:0"><button class="btn wide" data-a="feedNeu">Abo-Link erstellen</button></div>
+    <p class="hint">Braucht im GitHub-Schlüssel zusätzlich die Berechtigung <b>Gists: Read and write</b> (unter „Account permissions“).</p>`;
+  else o+=`<div class="card"><div class="fld"><span>Abo-Link</span><input readonly value="${esc(f.url)}" id="feedUrl" onclick="this.select()"></div>
+    <div class="btns" style="margin-bottom:6px"><button class="btn soft" data-a="feedCopy">Link kopieren</button>
+    <a class="btn alt" style="text-decoration:none" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?cid=${encodeURIComponent(f.url)}">Google Kalender</a>
+    <a class="btn alt" style="text-decoration:none" href="${esc(f.url.replace(/^https:/,"webcal:"))}">iPhone / Mac</a></div>
+    <label class="chk" style="padding:4px 0"><input type="checkbox" id="feedDienste" ${f.dienste!==false?"checked":""}><span>Arbeitszeiten mit anzeigen</span></label>
+    <label class="chk" style="padding:4px 0"><input type="checkbox" id="feedEssen" ${f.essen?"checked":""}><span>Essensplan mit anzeigen</span></label>
+    ${FEEDERR?`<p class="hint" style="color:var(--coral)">${esc(FEEDERR)}</p>`:""}
+    <p class="hint">Google holt Abos nur alle paar Stunden neu (bis zu einem Tag), Apple je nach Einstellung öfter. Google: Abo nur am Computer unter calendar.google.com hinzufügen – danach erscheint es auch in der Handy-App. Wer den Link hat, kann die Termine lesen – nicht weitergeben.</p>
+    <div class="btns" style="margin-bottom:0"><button class="btn ghost" data-a="feedNeu">Link ersetzen (alter wird ungültig)</button></div></div>`;
+  o+=`<div class="sec" style="--c:var(--sky)"><h2>Andere Kalender in Fargo</h2><button class="lnk" data-a="aboNeu">+ Kalender</button></div>
+    <p class="mut" style="margin:-4px 2px 10px">z. B. dein Google-Kalender, der Kalender deiner Frau, Schul- oder Kita-Termine, Feiertage. Erscheinen in Fargo zum Ansehen (bearbeiten im Original).</p>`;
+  o+=abos.length?`<div class="card" style="padding:2px 14px">${abos.map(a=>`<div class="setrow"><span class="av" style="--m:${a.farbe}">🔗</span><div class="mid"><b>${esc(a.name)}</b><small>${esc(st(a.id))}</small></div><button class="btn ghost" data-a="aboEdit" data-id="${a.id}">Bearbeiten</button></div>`).join("")}</div>
+    <div class="btns"><button class="btn soft wide" data-a="aboJetzt">Jetzt abrufen</button></div><p class="hint" style="text-align:center">Wird stündlich automatisch abgerufen${stand?` · zuletzt ${stand}`:""}.</p>`
+    :`<div class="empty"><b>Noch kein Kalender verbunden</b>Mit „+ Kalender“ die iCal-Adresse eines Kalenders eintragen.</div>`;
+  o+=`<details class="card" style="margin-top:10px"><summary style="font-weight:700;cursor:pointer">Einmalige Einrichtung dafür</summary><ol style="padding-left:18px;font-size:.9rem;margin:10px 0 0">
+    <li>Auf github.com im Repository <b>${esc(GH.repo)}</b>: Settings → Secrets and variables → Actions → <b>New repository secret</b>.</li>
+    <li>Name: <code>FARGO_PW</code>, Wert: euer Familien-Passwort. (So kann GitHub die Kalender abrufen und verschlüsselt ablegen.)</li>
+    <li>Reiter <b>Actions</b> öffnen und Workflows erlauben, falls GitHub fragt.</li>
+    <li>Optional: im GitHub-Schlüssel <b>Actions: Read and write</b> ergänzen – dann funktioniert „Jetzt abrufen“.</li></ol>
+    <p class="hint" style="margin-top:8px"><b>Google-Adresse finden:</b> calendar.google.com am Computer → Zahnrad → Einstellungen → links den Kalender wählen → „Privatadresse im iCal-Format“ kopieren.<br><b>iCloud:</b> Kalender-App → Kalender teilen → „Öffentlicher Kalender“ → Link kopieren.</p></details>`;
+  o+=`<div class="sec" style="--c:var(--sun)"><h2>Einmalig übertragen</h2></div>
+    <div class="fgrid"><label class="fld half"><span>Importierte Termine als</span><select id="impArt">${Object.entries(ARTEN).map(([k,a])=>`<option value="${k}">${a.i} ${a.l}</option>`).join("")}</select></label>
+    <div class="fld half"><span>&nbsp;</span><button class="btn alt" data-a="icsImp">⬆︎ .ics importieren</button></div></div>
+    <div class="btns"><button class="btn alt wide" data-a="icsExp">⬇︎ Alle Termine als .ics herunterladen</button></div>
+    <input type="file" id="icsFile" accept=".ics,text/calendar" hidden>`;
+  oeffne(o);
+  const ch=(id,k)=>{const el=$("#"+id);if(el)el.addEventListener("change",e=>{DB.feed={...DB.feed,[k]:e.target.checked,u:Date.now()};changed();setTimeout(kalenderSheet,10)})};
+  ch("feedDienste","dienste");ch("feedEssen","essen");
+  $("#icsFile").addEventListener("change",e=>{const f=e.target.files[0];if(f)icsImport(f,$("#impArt").value)});
+}
+function aboForm(a){
+  a=a||{};const neu=!a.id;
+  form({titel:neu?"Kalender abonnieren":a.name,werte:{farbe:FARBEN[(live("abos").length+3)%FARBEN.length],...a},
+    felder:[{k:"name",t:"text",l:"Name",ph:"z. B. Lenas Google-Kalender"},{k:"url",t:"text",l:"iCal-Adresse (.ics)",ph:"https://calendar.google.com/calendar/ical/…/basic.ics"},{k:"farbe",t:"farbe",l:"Farbe"},
+      {k:"hint",t:"hint",l:"Die Adresse wird verschlüsselt gespeichert. Neue Kalender erscheinen nach dem nächsten Abruf (spätestens nach einer Stunde)."}],
+    speichern:o=>{if(!o.name)return"Bitte einen Namen eingeben";if(!/^(https?|webcal):\/\//i.test(o.url))return"Die Adresse muss mit https:// oder webcal:// beginnen";
+      upsert("abos",{...a,...o});setTimeout(()=>{kalenderSheet();if(neu&&TOK)aboAbrufen()},10);return"__keep"},
+    loeschen:neu?null:()=>{removeItem("abos",a.id);setTimeout(kalenderSheet,10)}});
+}
+function externInfo(id){
+  const e=EXT.find(x=>"x:"+x.uid===id);if(!e)return;const a=live("abos").find(x=>x.id===e.abo);
+  oeffne(kopf(e.titel)+`<div class="card"><b>${fmtLang(e.datum)}${e.bis?" – "+fmtLang(e.bis):""}</b><div class="mut">${e.zeit?zeitTxt(e.zeit,e.ende)+" Uhr":"ganztägig"}${e.ort?" · "+esc(e.ort):""}</div>
+    ${e.notiz?`<p style="white-space:pre-line;margin:10px 0 0;font-size:.92rem">${esc(e.notiz)}</p>`:""}</div>
+    <p class="mut">🔗 Aus „${esc(a?.name||"Abo")}“ – ändern lässt sich der Termin nur im Original-Kalender.</p>`);
 }
 
 /* ---------- Klicks ---------- */
@@ -865,6 +1031,15 @@ document.addEventListener("click",async e=>{
     case "essNeu":essenForm(today(),mittagAn(today())&&new Date().getHours()<13?"mittag":"abend");break;
     case "fav":{const w=S.essW;let x=null;for(let i=0;i<14;i++){const dd=add(w>today()?w:today(),i);if(!essenAm(dd,"abend")){x=dd;break}}if(x)essenForm(x,"abend",v);break}
     case "zutaten":zutatenAufListe();break;
+    case "kalVerb":kalenderSheet();break;
+    case "feedNeu":if(DB.feed&&!a.dataset.sure){a.dataset.sure="1";a.textContent="Wirklich neuen Link erstellen?";a.style.color="var(--coral)";break}a.disabled=true;await feedErstellen();break;
+    case "feedCopy":{const u=DB.feed.url;try{await navigator.clipboard.writeText(u);toast("Link kopiert ✓")}catch(_){$("#feedUrl").select();toast("Link markiert – jetzt kopieren")}break}
+    case "aboNeu":aboForm();break;
+    case "aboEdit":aboForm({...live("abos").find(x=>x.id===id)});break;
+    case "aboJetzt":aboAbrufen();break;
+    case "extern":externInfo(id);break;
+    case "icsExp":icsLaden();break;
+    case "icsImp":$("#icsFile").click();break;
   }
 });
 document.addEventListener("submit",e=>{
@@ -876,7 +1051,7 @@ document.addEventListener("submit",e=>{
 /* ---------- Start ---------- */
 render();
 setSync(PW&&TOK?"run":"lokal");
-if(PW&&TOK)sync();
+if(PW&&TOK)sync().then(()=>{if(live("abos").length)ladeExtern()});
 else if(!mitglieder().length&&!ls(K.setup))setTimeout(setup,300);
 </script>
 </body>

@@ -25,3 +25,10 @@ Alle Daten liegen in `daten.enc.json` – **verschlüsselt** (AES-256-GCM, Schl�
 Ändern zwei Personen gleichzeitig etwas, führt Fargo beides zusammen (pro Eintrag gewinnt die neueste Änderung). Die App holt sich alle 30 Sekunden und beim Öffnen den neuesten Stand.
 
 **Passwort vergessen?** Dann sind die Daten im Repository nicht mehr lesbar. Ab und zu über Einstellungen → „Sicherung laden“ eine Kopie speichern.
+
+## Kalender verbinden (Einstellungen → Kalender, oder unten im Reiter Kalender)
+**Fargo → Google/Apple/Outlook:** „Abo-Link erstellen“ legt einen geheimen Gist mit `fargo.ics` an, der bei jeder Änderung aktualisiert wird. Termine, wahlweise Arbeitszeiten und Essensplan. Der GitHub-Schlüssel braucht dafür zusätzlich *Gists: Read and write* (Account permissions). Google aktualisiert Abos nur alle paar Stunden.
+
+**Andere Kalender → Fargo:** iCal-Adresse eintragen (Google: Einstellungen → Kalender → „Privatadresse im iCal-Format“). Die GitHub-Action `Kalender-Abos` holt sie stündlich, löst Wiederholungen auf und speichert sie verschlüsselt in `extern.enc.json`. Einmalig nötig: Repository-Secret `FARGO_PW` = Familien-Passwort. Für „Jetzt abrufen“ zusätzlich *Actions: Read and write* im Schlüssel.
+
+**Einmalig:** .ics-Dateien importieren (z. B. Ferienkalender) oder alle Termine als .ics herunterladen.
