@@ -676,7 +676,8 @@ const mittagAn = s => DB.einst.mittagWerktags||wd(s)===0||wd(s)===6;
 function gerichte(){const m=new Map();for(const e of live("essen").sort((a,b)=>a.datum.localeCompare(b.datum))){if(!e.gericht)continue;const k=e.gericht.trim();const o=m.get(k)||{n:0,zutaten:"",koch:""};o.n++;if(e.zutaten)o.zutaten=e.zutaten;m.set(k,o)}return m}
 
 /* ---------- Zustand UI ---------- */
-const S={tab:"heute",herzFilter:"",calY:0,calM:0,sel:today(),arbW:monday(today()),essW:monday(today()),liste:"todo",filter:"",zeigeErl:false};
+const arbStart = () => {const t=today();return wd(t)===6||wd(t)===0?add(monday(t),7):monday(t)};
+const S={tab:"heute",herzFilter:"",calY:0,calM:0,sel:today(),arbW:arbStart(),essW:monday(today()),liste:"todo",filter:"",zeigeErl:false};
 {const d=new Date();S.calY=d.getFullYear();S.calM=d.getMonth()}
 const ICONS={
   heute:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -825,7 +826,7 @@ function shiftRow(m,d){
 }
 function rArbeit(){
   const v=$("#v-arbeit"),w=S.arbW,t=today(),alle=mitglieder();
-  let o=`<div class="wnav"><button class="ib" data-a="arbMove" data-v="-7">‹</button><div class="t"><b>KW ${kw(w)}</b><span>${fmtD(w)} – ${fmtD(add(w,6))}${w!==monday(t)?` · <a href="#" data-a="arbHeute" style="color:var(--coral);font-weight:600">heute</a>`:""}</span></div><button class="ib" data-a="arbMove" data-v="7">›</button></div>`;
+  let o=`<div class="wnav"><button class="ib" data-a="arbMove" data-v="-7">‹</button><div class="t"><b>KW ${kw(w)}</b><span>${fmtD(w)} – ${fmtD(add(w,6))}${w!==arbStart()?` · <a href="#" data-a="arbHeute" style="color:var(--coral);font-weight:600">${wd(t)%6===0?"nächste Woche":"diese Woche"}</a>`:""}</span></div><button class="ib" data-a="arbMove" data-v="7">›</button></div>`;
   if(!alle.length){v.innerHTML=o+leer("Noch keine Familienmitglieder","Lege sie in den Einstellungen an.");return}
   const tage=[...Array(7)].map((_,i)=>add(w,i));
   const plan={};let lo=1440,hi=0;
@@ -1317,7 +1318,7 @@ document.addEventListener("click",async e=>{
     case "essMove":S.essW=add(S.essW,+v);rEssen();break;
     case "newDienst":dienstForm(null,"arbeit",d);break;
     case "arbTag":tagSheet(d);break;
-    case "arbHeute":e.preventDefault();S.arbW=monday(today());rArbeit();break;
+    case "arbHeute":e.preventDefault();S.arbW=arbStart();rArbeit();break;
     case "newRec":dienstForm(null,"rec");break;
     case "newFrei":dienstForm(null,"frei",d);break;
     case "dienst":dienstForm({...live("dienste").find(x=>x.id===id)});break;
