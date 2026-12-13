@@ -676,7 +676,7 @@ const mittagAn = s => DB.einst.mittagWerktags||wd(s)===0||wd(s)===6;
 function gerichte(){const m=new Map();for(const e of live("essen").sort((a,b)=>a.datum.localeCompare(b.datum))){if(!e.gericht)continue;const k=e.gericht.trim();const o=m.get(k)||{n:0,zutaten:"",koch:""};o.n++;if(e.zutaten)o.zutaten=e.zutaten;m.set(k,o)}return m}
 
 /* ---------- Zustand UI ---------- */
-const S={tab:(ls("fargo_tab")||"heute").replace("herz","heute"),herzFilter:"",calY:0,calM:0,sel:today(),arbW:monday(today()),essW:monday(today()),liste:"todo",filter:"",zeigeErl:false};
+const S={tab:"heute",herzFilter:"",calY:0,calM:0,sel:today(),arbW:monday(today()),essW:monday(today()),liste:"todo",filter:"",zeigeErl:false};
 {const d=new Date();S.calY=d.getFullYear();S.calM=d.getMonth()}
 const ICONS={
   heute:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -928,8 +928,8 @@ function rEssen(){
 
 /* ---------- Bottom-Sheet & Formulare ---------- */
 let FORM=null;
-function oeffne(html){$("#mb").innerHTML=html;$("#modal").classList.add("on");$("#mb").scrollTop=0}
-function schliesse(){$("#modal").classList.remove("on");FORM=null}
+function oeffne(html){if(!$("#modal").classList.contains("on"))history.pushState({...(history.state||{f:1,tab:S.tab}),modal:1},"");$("#mb").innerHTML=html;$("#modal").classList.add("on");$("#mb").scrollTop=0}
+function schliesse(){if($("#modal").classList.contains("on")&&history.state&&history.state.modal){const st={...history.state};delete st.modal;history.replaceState(st,"")}$("#modal").classList.remove("on");FORM=null}
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")schliesse()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")schliesse()});
 const kopf = t => `<div class="sh-h"><h3>${esc(t)}</h3><button class="x" data-a="close" aria-label="Schließen">✕</button></div>`;
@@ -1280,8 +1280,8 @@ document.addEventListener("click",async e=>{
   const {a:act,v,id,d}=a.dataset;
   if(Date.now()-wischGemacht<400&&["calDay","dienst","arbTag","essen","termin","extern","todo","todoCheck","ekCheck","ekEdit"].includes(act))return;
   switch(act){
-    case "tab":S.tab=v;ls("fargo_tab",v);schliesse();render();scrollTo(0,0);break;
-    case "goListe":S.liste=v;S.tab="listen";ls("fargo_tab","listen");render();scrollTo(0,0);break;
+    case "tab":schliesse();zuTab(v);break;
+    case "goListe":S.liste=v;zuTab("listen");break;
     case "close":schliesse();break;
     case "fsave":{const r=FORM.speichern(werte());if(typeof r==="string"&&r!=="__keep")toast(r);else if(r!=="__keep")schliesse();break}
     case "fdel":if(a.dataset.sure){const f=FORM;schliesse();f.loeschen();toast("Gelöscht")}else{a.dataset.sure="1";a.textContent="Wirklich löschen?";a.style.color="var(--coral)"}break;
@@ -1308,7 +1308,7 @@ document.addEventListener("click",async e=>{
     case "calDay":S.sel=d;if(CLIP)einfuegen(d);else kalTag(d);break;
     case "kopieren":{const t=live("termine").find(x=>x.id===id);if(!t)break;CLIP={...t};for(const k of ["id","u","foto"])delete CLIP[k];
       try{navigator.clipboard.writeText(`${t.titel} – ${fmtLang(t.datum)}${t.bis&&t.bis>t.datum?" bis "+fmtLang(t.bis):""}${t.zeit?", "+zeitTxt(t.zeit,t.ende)+" Uhr":""}${t.ort?", "+t.ort:""}`).catch(()=>{})}catch(_){}
-      schliesse();S.tab="kalender";ls("fargo_tab","kalender");render();scrollTo(0,0);toast("Kopiert – jetzt einen Tag antippen");break}
+      schliesse();zuTab("kalender");toast("Kopiert – jetzt einen Tag antippen");break}
     case "clipEnde":CLIP=null;rKal();break;
     case "calHeute":e.preventDefault();{const n=new Date();S.calY=n.getFullYear();S.calM=n.getMonth()}rKal();break;
     case "arbMove":S.arbW=add(S.arbW,+v);rArbeit();break;
@@ -1326,7 +1326,7 @@ document.addEventListener("click",async e=>{
     case "todoCheck":{const t=DB.todos.find(x=>x.id===id);if(t){t.erledigt=!t.erledigt;t.u=Date.now();changed()}break}
     case "zeigeErl":S.zeigeErl=!S.zeigeErl;rListen();break;
     case "todoClear":if(a.dataset.sure){live("todos").filter(x=>x.erledigt).forEach(x=>{for(const k of Object.keys(x))if(k!=="id")delete x[k];x.del=true;x.u=Date.now()});changed()}else{a.dataset.sure="1";a.textContent="sicher?"}break;
-    case "ekNeu":schliesse();S.tab="listen";S.liste="einkauf";render();setTimeout(()=>$("#qEk").focus(),50);break;
+    case "ekNeu":schliesse();S.liste="einkauf";zuTab("listen");setTimeout(()=>$("#qEk").focus(),50);break;
     case "ekVor":einkaufAdd(v);break;
     case "ekCheck":{const x=DB.einkauf.find(x=>x.id===id);if(x){x.erledigt=!x.erledigt;x.u=Date.now();changed()}break}
     case "ekEdit":ekForm({...live("einkauf").find(x=>x.id===id)});break;
@@ -1336,7 +1336,7 @@ document.addEventListener("click",async e=>{
     case "fav":{const w=S.essW;let x=null;for(let i=0;i<14;i++){const dd=add(w>today()?w:today(),i);if(!essenAm(dd,"abend")){x=dd;break}}if(x)essenForm(x,"abend",v);break}
     case "zutaten":zutatenAufListe();break;
     case "kalVerb":kalenderSheet();break;
-    case "herz":S.tab="herz";schliesse();render();scrollTo(0,0);break;
+    case "herz":schliesse();if(history.state&&history.state.root)history.pushState({f:1,tab:"heute",herz:1},"");zuTab("herz");break;
     case "herzNeu":terminForm({art:"erinnerung",wer:kinder().map(m=>m.id),wdh:"nie"},today());break;
     case "herzFilter":S.herzFilter=v;rHerz();break;
     case "herzFoto":HERZ_FOTO_ZIEL=id;$("#herzDatei").click();break;
@@ -1376,24 +1376,28 @@ wischen("#v-essen",null,r=>{S.essW=add(S.essW,7*r);rEssen();return $("#v-essen")
 wischen("#v-listen",null,r=>{const neu=r>0?"einkauf":"todo";if(neu===S.liste)return null;S.liste=neu;rListen();return $("#v-listen")});
 let wischGemacht=0;
 
-/* ---------- Android-Zurück-Geste ---------- */
-let exitT=null;
-const wache = () => history.pushState({fargo:"wache"},"");
-history.replaceState({fargo:"start"},"");wache();
-addEventListener("popstate",()=>{
-  const offen=$("#modal").classList.contains("on");
-  if(offen||(typeof CLIP!=="undefined"&&CLIP)||S.tab!=="heute"){
-    wache();
-    if(offen)schliesse();
-    else if(CLIP){CLIP=null;rKal()}
-    else{S.tab="heute";ls("fargo_tab","heute");render();scrollTo(0,0)}
-    return}
-  toast("Zum Schließen noch einmal zurück");
-  clearTimeout(exitT);exitT=setTimeout(()=>{exitT=null;wache()},2500);
+/* ---------- Android-Zurück-Geste ----------
+   Jeder Reiterwechsel und jedes Fenster bekommt beim Antippen einen eigenen Verlaufsschritt.
+   (Chrome überspringt Schritte, die ohne Antippen angelegt wurden – darum nichts beim Laden.) */
+function zuTab(t){
+  if(t==="herz"||t===S.tab){S.tab=t;render();scrollTo(0,0);return}
+  const st=history.state||{};
+  if(t==="heute"){if(!st.root)history.replaceState({f:1,tab:"heute"},"")}
+  else if(st.root)history.pushState({f:1,tab:t},"");else history.replaceState({f:1,tab:t},"");
+  S.tab=t;ls("fargo_tab",t);render();scrollTo(0,0);
+}
+addEventListener("popstate",e=>{
+  const st=e.state||{tab:"heute",root:true};let tat=false;
+  if($("#modal").classList.contains("on")){$("#modal").classList.remove("on");FORM=null;tat=true}
+  else if(typeof CLIP!=="undefined"&&CLIP){CLIP=null;if(S.tab==="kalender")rKal();tat=true}
+  const ziel=st.tab||"heute";
+  if(!tat&&S.tab==="herz"){S.tab="heute";render();scrollTo(0,0);tat=true}
+  if(ziel!==S.tab&&!(S.tab==="herz"&&ziel==="heute")){S.tab=ziel;ls("fargo_tab",ziel);render();scrollTo(0,0);tat=true}
+  if(!tat){if(st.root)toast("Zum Schließen noch einmal zurück");else history.back()}
 });
-document.addEventListener("pointerdown",()=>{if(exitT){clearTimeout(exitT);exitT=null;wache()}},true);
 
 /* ---------- Start ---------- */
+history.replaceState({f:1,tab:"heute",root:true},"");
 render();
 setSync(PW&&TOK?"run":"lokal");
 if(PW&&TOK)sync().then(()=>{if(live("abos").length)ladeExtern()});
