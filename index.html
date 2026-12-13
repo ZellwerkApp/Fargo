@@ -244,6 +244,49 @@ main{padding:8px 0 20px}
 .ptr.bereit .ptr-i{transform:rotate(180deg)}
 .ptr.laeuft .ptr-i{animation:dreh .8s linear infinite}
 @keyframes dreh{to{transform:rotate(360deg)}}
+/* ===== Breite Bildschirme ===== */
+body.breit{padding-left:calc(104px + env(safe-area-inset-left));padding-bottom:24px}
+body.breit .wrap{max-width:1500px;padding:0 22px}
+body.breit .tabbar{left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));bottom:calc(12px + env(safe-area-inset-bottom));transform:none;width:80px;max-width:none;grid-template-columns:1fr;grid-auto-rows:min-content;align-content:center;gap:6px;padding:8px 6px}
+body.breit .tabbar button{padding:10px 2px}
+body.breit .fab{right:calc(22px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom))}
+body.breit .toast{bottom:calc(30px + env(safe-area-inset-bottom))}
+body.breit .clipbar{top:calc(70px + env(safe-area-inset-top))}
+.hgrid{display:block}
+body.breit .hgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 28px;align-items:start}
+body.breit .hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:4px 28px;align-items:end}
+body.breit .hero .hi,body.breit .hero h2{grid-column:1}
+body.breit .hero .work{grid-column:1}
+body.breit .hero .stats{grid-column:2;grid-row:1/4;margin-top:0;align-self:end}
+body.breit .wkrow,body.breit .wkrow .day{min-height:max(96px,calc((100vh - 250px) / 6))}
+body.breit .ev{font-size:.74rem;-webkit-line-clamp:3;max-height:calc(3.75em + 2px)}
+body.breit .bar{font-size:.72rem;height:19px;line-height:19px}
+body.breit .day .n{font-size:.88rem;width:26px;height:26px}
+body.breit .wg-ln{height:28px}
+body.breit .wg-bar{font-size:.78rem}
+body.breit .wg-row{grid-template-columns:64px 1fr}
+body.breit .wg-info{font-size:.82rem}
+.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;align-items:start}
+.lh{font-family:var(--head);font-weight:800;font-size:1.25rem;margin:8px 2px 12px;display:flex;align-items:center;gap:8px}
+.lh em{font-style:normal;font-size:.75rem;background:var(--coral);color:#fff;border-radius:99px;padding:2px 8px}
+body.breit .essgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+body.breit .essgrid .meal{flex-direction:column;margin:0}
+body.breit .essgrid .meal .d{width:auto;flex-direction:row;gap:6px;padding:8px}
+body.breit .essgrid .slot{flex-direction:column;align-items:flex-start;gap:4px;min-height:86px}
+body.breit .essgrid .slot .g{white-space:normal;overflow-wrap:anywhere}
+body.breit #v-herz{max-width:860px;margin:0 auto}
+body.breit .top .wrap{min-height:58px}
+@media (max-height:520px){
+  .top{position:static}
+  body.breit .top .wrap{min-height:48px}
+  body.breit .logo{width:32px;height:32px}
+  body.breit .wkrow,body.breit .wkrow .day{min-height:76px}
+  body.breit .tabbar{gap:2px;padding:6px}
+  body.breit .tabbar button{padding:6px 2px}
+  body.breit .hero{padding:14px 18px}
+  body.breit .hero h2{font-size:1.35rem;margin-bottom:8px}
+  .sheet{max-height:96vh}
+}
 /* Herzmomente */
 .herzhero{position:relative;overflow:hidden;border-radius:26px;padding:18px 18px 16px;background:linear-gradient(135deg,#ffd7e2 0%,#ffe9c7 100%);color:#3a1d2a;margin-top:4px}
 @media (prefers-color-scheme:dark){.herzhero{background:linear-gradient(135deg,#4a2433 0%,#4a3a22 100%);color:#fbe9ef}}
@@ -696,6 +739,12 @@ const ICONS={
 const TABS=[["heute","Heute"],["kalender","Kalender"],["arbeit","Arbeit"],["listen","Listen"],["essen","Essen"]];
 const chkSvg='<svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
+/* ---------- Breite Bildschirme (iPad, Querformat) ---------- */
+const BREIT=matchMedia("(min-width: 900px), (orientation: landscape) and (min-width: 640px)");
+const breit=()=>BREIT.matches;
+document.body.classList.toggle("breit",breit());
+BREIT.addEventListener("change",()=>{document.body.classList.toggle("breit",breit());render()});
+
 /* ---------- Rendern ---------- */
 function render(){
   $("#sub").textContent=fmtLang(today());
@@ -731,6 +780,7 @@ function rHeute(){
     <div class="stats"><button class="stat" data-a="goListe" data-v="todo"><b>${offen.length}</b><span>To-dos</span></button>
     <button class="stat" data-a="goListe" data-v="einkauf"><b>${ek.length}</b><span>Einkauf</span></button>
     <button class="stat" data-a="tab" data-v="kalender"><b>${woche.length}</b><span>Termine 7 Tage</span></button></div></div>`;
+  o+=`<div class="hgrid"><div class="hcol">`;
   const mo=add(t,1),so=add(monday(t),6);
   const tdAm=d=>offen.filter(x=>d===t?(x.faellig&&x.faellig<=t):x.faellig===d);
   const block=(d,label)=>{const T=termineAm(d),D=tdAm(d).sort((a,b)=>a.faellig.localeCompare(b.faellig));
@@ -739,12 +789,14 @@ function rHeute(){
   o+=block(t,"Heute")+block(mo,"Morgen");
   const rest=offen.filter(x=>x.faellig&&x.faellig>mo&&x.faellig<=so).sort((a,b)=>a.faellig.localeCompare(b.faellig));
   if(rest.length)o+=`<div class="kat">To-dos bis Sonntag</div>`+rest.map(todoItem).join("");
+  o+=`</div><div class="hcol">`;
   const sl=[mittagAn(t)?"mittag":null,"abend"].filter(Boolean);
   o+=`<div class="sec" style="--c:var(--mint)"><h2>Essen heute</h2><button class="lnk" data-a="tab" data-v="essen">Woche</button></div>`;
   o+=sl.map(s=>slotBtn(t,s)).join("");
   const bald=termineAb(add(t,2),35).filter(({t:x})=>x.wichtig&&x.art!=="geburtstag").slice(0,5);
   if(bald.length){o+=`<div class="sec" style="--c:var(--pink)"><h2>Nicht vergessen</h2></div>`+bald.map(({t:x,d})=>terminItem(x,d)).join("")}
   o+=herzKachel();
+  o+=`</div></div>`;
   v.innerHTML=o;
 }
 function slotBtn(d,slot){
@@ -898,7 +950,8 @@ function tagSheet(d){
 function rListen(){
   const v=$("#v-listen"),td=live("todos"),ek=live("einkauf");
   let o=`<div class="seg"><button class="${S.liste==="todo"?"on":""}" data-a="liste" data-v="todo">To-dos<em>${td.filter(x=>!x.erledigt).length}</em></button><button class="${S.liste==="einkauf"?"on":""}" data-a="liste" data-v="einkauf">Einkauf<em>${ek.filter(x=>!x.erledigt).length}</em></button></div>`;
-  if(S.liste==="todo"){
+  const seg=o;
+  const teil=liste=>{let o="";if(liste==="todo"){
     const ms=mitglieder();
     o+=`<form class="quick" data-f="todo"><input id="qTodo" placeholder="Neues To-do …" enterkeyhint="done" autocomplete="off"><button aria-label="Hinzufügen">＋</button></form>`;
     o+=`<div class="chips"><button class="chip ${!S.filter?"on":""}" data-a="filter" data-v="">Alle</button>${ms.map(m=>`<button class="chip ${S.filter===m.id?"on":""}" data-a="filter" data-v="${m.id}">${av(m.id,1)}${esc(m.name)}</button>`).join("")}</div>`;
@@ -919,15 +972,17 @@ function rListen(){
     for(const [k,i] of KATS){const g=off.filter(x=>(x.kat||"Sonstiges")===k);if(!g.length)continue;
       o+=`<div class="kat">${i} ${k}</div>`+g.map(ekRow).join("")}
     if(erl.length)o+=`<div class="sec"><h2 style="font-size:.95rem">Im Wagen (${erl.length})</h2><button class="lnk" data-a="ekClear">Liste aufräumen</button></div>`+erl.map(ekRow).join("");
-  }
-  v.innerHTML=o;
+  }return o};
+  v.innerHTML=breit()?`<div class="lgrid"><div><h2 class="lh">✅ To-dos <em>${td.filter(x=>!x.erledigt).length}</em></h2>${teil("todo")}</div><div><h2 class="lh">🛒 Einkauf <em>${ek.filter(x=>!x.erledigt).length}</em></h2>${teil("einkauf")}</div></div>`:seg+teil(S.liste);
 }
 const ekRow = e => `<div class="ek ${e.erledigt?"done":""}"><button class="cb ${e.erledigt?"on":""}" data-a="ekCheck" data-id="${e.id}" aria-label="gekauft">${chkSvg}</button><button class="nm" data-a="ekCheck" data-id="${e.id}">${e.menge?`<small>${esc(e.menge)}</small>`:""}${esc(e.name)}</button><button class="more" data-a="ekEdit" data-id="${e.id}" aria-label="bearbeiten">⋯</button></div>`;
 function rEssen(){
   const v=$("#v-essen"),w=S.essW,t=today();
   let o=`<div class="wnav"><button class="ib" data-a="essMove" data-v="-7">‹</button><div class="t"><b>Essensplan</b><span>KW ${kw(w)} · ${fmtD(w)} – ${fmtD(add(w,6))}</span></div><button class="ib" data-a="essMove" data-v="7">›</button></div>`;
+  o+=`<div class="essgrid">`;
   for(let i=0;i<7;i++){const d=add(w,i);
     o+=`<div class="meal${d===t?" t":""}"><div class="d"><span>${WT[wd(d)]}</span><b>${pd(d).getDate()}</b></div><div class="slots">${(mittagAn(d)?["mittag","abend"]:["abend"]).map(s=>slotBtn(d,s)).join("")}</div></div>`}
+  o+=`</div>`;
   o+=`<div class="btns"><button class="btn soft wide" data-a="zutaten">🛒 Zutaten dieser Woche auf die Einkaufsliste</button></div>`;
   const g=[...gerichte().entries()].sort((a,b)=>b[1].n-a[1].n).slice(0,14);
   o+=`<div class="sec" style="--c:var(--mint)"><h2>Eure Gerichte</h2></div>`;
