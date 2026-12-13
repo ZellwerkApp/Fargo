@@ -238,6 +238,12 @@ main{padding:8px 0 20px}
 .clipbar{position:sticky;top:calc(70px + env(safe-area-inset-top));z-index:15;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 14px;margin:2px 0 10px;font-size:.88rem;box-shadow:var(--shadow)}
 .clipbar span{flex:1;min-width:0}
 .clipbar button{border:0;background:var(--coral);color:#fff;font-weight:700;border-radius:11px;padding:8px 12px}
+.ptr{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--bg);border-radius:99px;padding:8px 14px;font-size:.85rem;font-weight:600;box-shadow:var(--shadow);transform:translate(-50%,-80px);opacity:0;pointer-events:none;transition:opacity .15s}
+.ptr.zieht{transition:none}
+.ptr .ptr-i{display:inline-block;transition:transform .2s}
+.ptr.bereit .ptr-i{transform:rotate(180deg)}
+.ptr.laeuft .ptr-i{animation:dreh .8s linear infinite}
+@keyframes dreh{to{transform:rotate(360deg)}}
 /* Herzmomente */
 .herzhero{position:relative;overflow:hidden;border-radius:26px;padding:18px 18px 16px;background:linear-gradient(135deg,#ffd7e2 0%,#ffe9c7 100%);color:#3a1d2a;margin-top:4px}
 @media (prefers-color-scheme:dark){.herzhero{background:linear-gradient(135deg,#4a2433 0%,#4a3a22 100%);color:#fbe9ef}}
@@ -337,6 +343,7 @@ main{padding:8px 0 20px}
 <nav class="tabbar" id="tabbar"></nav>
 <div class="modal" id="modal"><div class="sheet" id="mb"></div></div>
 <div class="toast" id="toast"></div>
+<div class="ptr" id="ptr"><span class="ptr-i">↓</span><span class="ptr-t">Zum Aktualisieren ziehen</span></div>
 
 <script src="ical.js"></script>
 <script>
@@ -1398,6 +1405,30 @@ addEventListener("popstate",e=>{
   if(ziel!==S.tab&&!(S.tab==="herz"&&ziel==="heute")){S.tab=ziel;ls("fargo_tab",ziel);render();scrollTo(0,0);tat=true}
   if(!tat){if(st.root)toast("Zum Schließen noch einmal zurück");else history.back()}
 });
+
+/* ---------- Herunterziehen zum Aktualisieren ---------- */
+let VERSION_HASH=null;
+async function seitenHash(){try{const r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return null;return hashStr(await r.text())}catch(e){return null}}
+seitenHash().then(h=>VERSION_HASH=h);
+async function aktualisieren(){
+  const h=await seitenHash();
+  if(h&&VERSION_HASH&&h!==VERSION_HASH){location.reload();return true}
+  if(PW&&TOK){EXTT=0;await sync();if(live("abos").length)await ladeExtern()}
+  render();return false;
+}
+(()=>{const el=$("#ptr"),txt=el.querySelector(".ptr-t");let y0=null,dy=0,laeuft=false;const SCHWELLE=80;
+  document.addEventListener("touchstart",e=>{if(laeuft||e.touches.length!==1||scrollY>0||$("#modal").classList.contains("on")||e.target.closest("input,textarea,select")){y0=null;return}y0=e.touches[0].clientY;dy=0},{passive:true});
+  document.addEventListener("touchmove",e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0||scrollY>0){el.style.opacity=0;return}
+    const z=Math.min(dy*.5,90);el.classList.add("zieht");el.style.opacity=Math.min(1,dy/60);el.style.transform=`translate(-50%,${z-40}px)`;
+    el.classList.toggle("bereit",dy>SCHWELLE);txt.textContent=dy>SCHWELLE?"Loslassen zum Aktualisieren":"Zum Aktualisieren ziehen"},{passive:true});
+  document.addEventListener("touchend",async()=>{if(y0==null)return;y0=null;el.classList.remove("zieht");
+    if(dy<=SCHWELLE){el.style.opacity=0;el.style.transform="translate(-50%,-80px)";return}
+    laeuft=true;el.classList.remove("bereit");el.classList.add("laeuft");txt.textContent="Aktualisiere …";el.style.transform="translate(-50%,10px)";
+    const neu=await aktualisieren();
+    if(!neu){txt.textContent=PW&&TOK?(SYNC.st==="ok"?"Aktuell ✓":"Offline – später nochmal"):"Aktuell ✓";el.classList.remove("laeuft");
+      setTimeout(()=>{el.style.opacity=0;el.style.transform="translate(-50%,-80px)";laeuft=false},900)}
+  },{passive:true});
+})();
 
 /* ---------- Start ---------- */
 history.replaceState({f:1,tab:"heute",root:true},"");
