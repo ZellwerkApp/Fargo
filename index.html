@@ -416,6 +416,8 @@ const ARTEN = {
   frei:      {l:"Ferien & frei",    i:"🌴", c:"--slate",f:"#6f84a3"}
 };
 const EXTERN = "extern.enc.json";
+const ERIN = [["","Keine"],["0","Zur Startzeit (ganztägig: 9 Uhr)"],["10","10 Minuten vorher"],["30","30 Minuten vorher"],["60","1 Stunde vorher"],["120","2 Stunden vorher"],["1440","1 Tag vorher"],["2880","2 Tage vorher"],["10080","1 Woche vorher"]];
+const erinTxt = m => (ERIN.find(([k])=>k===String(m))||[0,""])[1].replace(" (ganztägig: 9 Uhr)","");
 const WDH = [["nie","Einmalig"],["woche","Jede Woche"],["2woche","Alle 2 Wochen"],["monat","Jeden Monat"],["jahr","Jedes Jahr"]];
 const KATS = [
   ["Obst & Gemüse","🥕","apfel äpfel banane birne tomate tomaten gurke salat paprika zwiebel knoblauch kartoffel möhre möhren karotte zucchini brokkoli spinat beeren erdbeer heidelbeer himbeer trauben zitrone limette orange mandarine clementine avocado pilze champignon lauch porree kohl blumenkohl kohlrabi obst gemüse kräuter petersilie basilikum schnittlauch ingwer kiwi mango melone ananas kürbis süßkartoffel rucola radieschen sellerie aubergine mais"],
@@ -588,6 +590,7 @@ function icsEvent(o){
   if(o.ort)L.push("LOCATION:"+icsEsc(o.ort));
   if(o.notiz)L.push("DESCRIPTION:"+icsEsc(o.notiz));
   if(o.kat)L.push("CATEGORIES:"+icsEsc(o.kat));
+  if(o.alarm!=null){const m=o.zeit?-o.alarm:540-o.alarm;L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsEsc(o.titel),"TRIGGER:"+(m<0?"-":"")+"PT"+Math.abs(m)+"M","END:VALARM")}
   L.push("END:VEVENT");return L;
 }
 function baueIcs(opt){
@@ -598,7 +601,7 @@ function baueIcs(opt){
     const a=ARTEN[x.art]||ARTEN.familie,wer=(x.wer||[]).map(name).filter(Boolean);
     let rr=FREQ[x.wdh]||"";if(rr&&x.wbis)rr+=";UNTIL="+(x.zeit?icsD(x.wbis)+"T225959Z":icsD(x.wbis));
     L.push(...icsEvent({uid:x.id+"@fargo",u:x.u,titel:(x.wichtig?"★ ":"")+(x.art==="geburtstag"?"🎂 ":"")+x.titel+(wer.length?` (${wer.join(", ")})`:""),
-      datum:x.datum,bis:x.wdh==="nie"&&x.bis>x.datum?x.bis:"",zeit:x.zeit,ende:x.ende,rrule:rr,ort:x.ort,notiz:x.notiz,kat:a.l}))}
+      datum:x.datum,bis:x.wdh==="nie"&&x.bis>x.datum?x.bis:"",zeit:x.zeit,ende:x.ende,rrule:rr,ort:x.ort,notiz:x.notiz,kat:a.l,alarm:x.erin!=null&&x.erin!==""?+x.erin:null}))}
   if(opt.dienste!==false){const fertig=new Set();
     for(let i=-14;i<=120;i++){const d=add(t,i);for(const m of mitglieder())for(const x of diensteAm(d,m.id)){
       if(x.art==="frei"){if(fertig.has(x.id))continue;fertig.add(x.id);L.push(...icsEvent({uid:x.id+"@fargo",u:x.u,titel:`🌴 ${m.name}: ${x.titel||"frei"}`,datum:x.datum,bis:x.bis>x.datum?x.bis:"",notiz:x.notiz,kat:"Arbeit"}));continue}
@@ -758,7 +761,7 @@ function terminItem(t,d,ohneDatum){
   return `<button class="item k" style="--c:${col};--stripe:${streifen(t.wer,col)}" data-a="${t.ext?"extern":"termin"}" data-id="${esc(t.id)}" data-d="${d}">
     ${ohneDatum?"":`<div class="when" style="--c:${col};--cb:${colb}"><b>${pd(d).getDate()}</b><span>${WT[wd(d)]}</span></div>`}
     <div class="mid"><h3>${t.wichtig?'<span class="star">★ </span>':""}${esc(t.titel)}${al>0?` <span class="mut">(${al})</span>`:""}</h3>
-    <div class="sub">${a.i} ${[t.zeit?zeitTxt(t.zeit,t.ende)+" Uhr":"ganztägig",t.ort].filter(Boolean).map(esc).join(" · ")}${mehr}${t.ext?` · ${esc(t.aboName)}`:""}</div></div>${avs(t.wer)}</button>`;
+    <div class="sub">${a.i} ${[t.zeit?zeitTxt(t.zeit,t.ende)+" Uhr":"ganztägig",t.ort].filter(Boolean).map(esc).join(" · ")}${mehr}${t.ext?` · ${esc(t.aboName)}`:""}${t.erin!=null&&t.erin!==""?` · 🔔 ${erinTxt(t.erin)}`:""}</div></div>${avs(t.wer)}</button>`;
 }
 function todoItem(t){
   const d=t.faellig, ue=d&&d<today()&&!t.erledigt;
@@ -780,6 +783,11 @@ function rHeute(){
     <div class="stats"><button class="stat" data-a="goListe" data-v="todo"><b>${offen.length}</b><span>To-dos</span></button>
     <button class="stat" data-a="goListe" data-v="einkauf"><b>${ek.length}</b><span>Einkauf</span></button>
     <button class="stat" data-a="tab" data-v="kalender"><b>${woche.length}</b><span>Termine 7 Tage</span></button></div></div>`;
+  const jetzt=Date.now(),faellig=[];
+  for(const {t:x,d} of termineAb(add(t,-1),9)){if(x.ext||x.erin==null||x.erin==="")continue;
+    const basis=pd(d).getTime(),start=basis+(x.zeit?mins(x.zeit):0)*6e4,um=basis+((x.zeit?mins(x.zeit):540)-(+x.erin))*6e4,ende=x.zeit?start:basis+864e5;
+    if(jetzt>=um&&jetzt<ende)faellig.push({x,d})}
+  if(faellig.length)o+=`<div class="sec" style="--c:var(--coral)"><h2>🔔 Erinnerungen</h2></div>`+faellig.map(({x,d})=>terminItem(x,d)).join("");
   o+=`<div class="hgrid"><div class="hcol">`;
   const mo=add(t,1),so=add(monday(t),6);
   const tdAm=d=>offen.filter(x=>d===t?(x.faellig&&x.faellig<=t):x.faellig===d);
@@ -1119,6 +1127,7 @@ function terminForm(t,datum){
       {k:"wer",t:"members",l:"Wer ist dabei?"},
       {k:"ort",t:"text",l:"Ort",ph:"optional"},{k:"notiz",t:"area",l:"Notiz",ph:"optional"},
       {k:"wbis",t:"date",l:"Wiederholung endet am (optional)",ab:"datum"},
+      {k:"erin",t:"select",l:"🔔 Erinnerung",opts:ERIN},
       {k:"wichtig",t:"check",l:"★ Wichtig – auf der Startseite erinnern"}],
     speichern:o=>{if(!o.titel)return"Bitte einen Titel eingeben";if(!o.datum)return"Bitte ein Datum wählen";
       if(o.bis&&o.bis<o.datum)o.bis="";if(o.bis===o.datum)o.bis="";if(o.wdh==="nie")o.wbis="";if(o.wbis&&o.wbis<o.datum)o.wbis="";upsert("termine",{...t,...o});
@@ -1286,6 +1295,7 @@ function kalenderSheet(){
     <label class="chk" style="padding:4px 0"><input type="checkbox" id="feedDienste" ${f.dienste!==false?"checked":""}><span>Arbeitszeiten mit anzeigen</span></label>
     <label class="chk" style="padding:4px 0"><input type="checkbox" id="feedEssen" ${f.essen?"checked":""}><span>Essensplan mit anzeigen</span></label>
     ${FEEDERR?`<p class="hint" style="color:var(--coral)">${esc(FEEDERR)}</p>`:""}
+    <p class="hint">🔔 Erinnerungen gehen als Alarm mit: auf Android über die App ICSx⁵ (holt Abos samt Alarmen in den Handy-Kalender), auf iPhone/iPad beim Abonnieren „Hinweise entfernen“ ausschalten. Google Kalender übernimmt Alarme aus Abos nicht.</p>
     <p class="hint">Google holt Abos nur alle paar Stunden neu (bis zu einem Tag), Apple je nach Einstellung öfter. Google: Abo nur am Computer unter calendar.google.com hinzufügen – danach erscheint es auch in der Handy-App. Wer den Link hat, kann die Termine lesen – nicht weitergeben.</p>
     <div class="btns" style="margin-bottom:0"><button class="btn ghost" data-a="feedNeu">Link ersetzen (alter wird ungültig)</button></div></div>`;
   o+=`<div class="sec" style="--c:var(--sky)"><h2>Andere Kalender in Fargo</h2><button class="lnk" data-a="aboNeu">+ Kalender</button></div>
