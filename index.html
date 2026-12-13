@@ -956,6 +956,13 @@ function form(cfg){
     }};
   oeffne(kopf(cfg.titel)+`<div class="fgrid">${cfg.felder.map(feld).join("")}</div>
     <div class="btns">${cfg.extra||""}${cfg.loeschen?`<button class="btn alt" data-a="fdel">Löschen</button>`:""}<button class="btn" data-a="fsave">${esc(cfg.ok||"Speichern")}</button></div>`);
+  // Datumsfelder mit Bezug (z. B. „bis“ → „datum“): Auswahl startet beim Bezugsdatum, Dauer bleibt beim Verschieben erhalten
+  for(const f of cfg.felder){if(!f.ab)continue;const el=$("#f_"+f.k),src=$("#f_"+f.ab);if(!el||!src)continue;
+    const vor=()=>{if(src.value){el.min=src.value;if(!el.value)el.value=src.value}};
+    el.addEventListener("pointerdown",vor);el.addEventListener("focus",vor);el.addEventListener("click",vor);
+    let alt=src.value;
+    src.addEventListener("change",()=>{const n=src.value;if(n&&alt&&el.value&&f.mit){el.value=add(el.value,diff(alt,n))}else if(n&&el.value&&el.value<n)el.value=n;if(n)el.min=n;alt=n});
+    if(src.value)el.min=src.value}
   if(cfg.nach)cfg.nach();
   const first=$("#mb input[type=text]");if(first&&!v[cfg.felder[0].k]&&matchMedia("(pointer:fine)").matches)first.focus();
 }
@@ -1040,16 +1047,17 @@ function terminForm(t,datum){
   const herz=t.art==="erinnerung";
   form({titel:herz?(neu?"Neuer Herzmoment":"Herzmoment"):(neu?"Neuer Termin":"Termin"),werte:{datum:datum||today(),art:"familie",wdh:"nie",wer:[],...t},
     felder:[{k:"titel",t:"text",l:"Was?",ph:"z. B. Kinderarzt U-Untersuchung"},
-      {k:"datum",t:"date",l:"Datum",half:1},{k:"bis",t:"date",l:"Bis (mehrtägig)",half:1},
+      {k:"datum",t:"date",l:"Datum",half:1},{k:"bis",t:"date",l:"Bis (mehrtägig)",half:1,ab:"datum",mit:1},
       {k:"zeit",t:"time",l:"Uhrzeit",half:1},{k:"ende",t:"time",l:"Ende",half:1},
       {k:"art",t:"select",l:"Art",opts:Object.entries(ARTEN).map(([k,a])=>[k,a.i+" "+a.l]),half:1},
       {k:"wdh",t:"select",l:"Wiederholen",opts:WDH,half:1},
       {k:"wer",t:"members",l:"Wer ist dabei?"},
       {k:"ort",t:"text",l:"Ort",ph:"optional"},{k:"notiz",t:"area",l:"Notiz",ph:"optional"},
-      {k:"wbis",t:"date",l:"Wiederholung endet am (optional)"},
+      {k:"wbis",t:"date",l:"Wiederholung endet am (optional)",ab:"datum"},
       {k:"wichtig",t:"check",l:"★ Wichtig – auf der Startseite erinnern"}],
     speichern:o=>{if(!o.titel)return"Bitte einen Titel eingeben";if(!o.datum)return"Bitte ein Datum wählen";
-      if(o.bis&&o.bis<o.datum)o.bis="";if(o.wdh==="nie")o.wbis="";upsert("termine",{...t,...o})},
+      if(o.bis&&o.bis<o.datum)o.bis="";if(o.bis===o.datum)o.bis="";if(o.wdh==="nie")o.wbis="";if(o.wbis&&o.wbis<o.datum)o.wbis="";upsert("termine",{...t,...o});
+      const dd=pd(o.datum);S.calY=dd.getFullYear();S.calM=dd.getMonth();S.sel=o.datum;if(S.tab==="kalender")rKal()},
     extra:neu?"":`<button class="btn alt" data-a="kopieren" data-id="${t.id}">📋 Kopieren</button>`,
     loeschen:neu?null:()=>{if(t.foto&&TOK)ghDel(TOK,t.foto).catch(()=>{});removeItem("termine",t.id)}});
 }
@@ -1060,8 +1068,8 @@ function dienstForm(d,art,tag){
   const basis={wer:w0,titel:frei?"Urlaub":taetigkeit(w0),art:frei?"frei":"arbeit",datum:tag||today(),start:"08:00",ende:"16:00",tage:[1,2,3,4,5]};
   const titelList=[...new Set(live("dienste").map(x=>x.titel).filter(Boolean).concat(["Arbeit","Frühdienst","Spätdienst","Schule","Homeoffice","Kita"]))];
   const felder=[{k:"wer",t:"member",l:"Wer?"},{k:"titel",t:"text",l:frei?"Grund":"Wo?",ph:frei?"":"z. B. Schule, Praxis, Homeoffice",list:frei?["Urlaub","Frei","Ferien","Krank","Elternzeit"]:titelList,half:1}];
-  if(rec)felder.push({k:"tage",t:"tage",l:"An diesen Tagen"},{k:"start",t:"time",l:"Beginn",half:1},{k:"ende",t:"time",l:"Ende",half:1},{k:"von",t:"date",l:"Gültig ab (optional)",half:1},{k:"bis",t:"date",l:"Gültig bis (optional)",half:1},{k:"ferienFrei",t:"check",l:"Pausiert in den Hamburger Schulferien"},{k:"hint",t:"hint",l:"An Feiertagen in Hamburg entfällt der Plan automatisch. Einzelne Einträge und Frei-Tage ersetzen ihn an ihrem Tag."});
-  else if(frei)felder.push({k:"datum",t:"date",l:"Von",half:1},{k:"bis",t:"date",l:"Bis",half:1},{k:"hint",t:"hint",l:"In diesem Zeitraum entfällt der regelmäßige Plan."});
+  if(rec)felder.push({k:"tage",t:"tage",l:"An diesen Tagen"},{k:"start",t:"time",l:"Beginn",half:1},{k:"ende",t:"time",l:"Ende",half:1},{k:"von",t:"date",l:"Gültig ab (optional)",half:1},{k:"bis",t:"date",ab:"von",l:"Gültig bis (optional)",half:1},{k:"ferienFrei",t:"check",l:"Pausiert in den Hamburger Schulferien"},{k:"hint",t:"hint",l:"An Feiertagen in Hamburg entfällt der Plan automatisch. Einzelne Einträge und Frei-Tage ersetzen ihn an ihrem Tag."});
+  else if(frei)felder.push({k:"datum",t:"date",l:"Von",half:1},{k:"bis",t:"date",l:"Bis",half:1,ab:"datum",mit:1},{k:"hint",t:"hint",l:"In diesem Zeitraum entfällt der regelmäßige Plan."});
   else felder.push({k:"datum",t:"date",l:"Datum",half:1},{k:"start",t:"time",l:"Beginn",half:1},{k:"ende",t:"time",l:"Ende",half:1},{k:"hint",t:"hint",l:"Ersetzt an diesem Tag den regelmäßigen Plan."});
   felder.push({k:"notiz",t:"text",l:"Notiz",ph:"optional"});
   form({titel:rec?(neu?"Regelmäßiger Plan":"Plan bearbeiten"):frei?"Frei / Urlaub":(neu?"Einzelnen Tag eintragen":"Eintrag"),werte:{...basis,...d},felder,
