@@ -1376,6 +1376,23 @@ wischen("#v-essen",null,r=>{S.essW=add(S.essW,7*r);rEssen();return $("#v-essen")
 wischen("#v-listen",null,r=>{const neu=r>0?"einkauf":"todo";if(neu===S.liste)return null;S.liste=neu;rListen();return $("#v-listen")});
 let wischGemacht=0;
 
+/* ---------- Android-Zurück-Geste ---------- */
+let exitT=null;
+const wache = () => history.pushState({fargo:"wache"},"");
+history.replaceState({fargo:"start"},"");wache();
+addEventListener("popstate",()=>{
+  const offen=$("#modal").classList.contains("on");
+  if(offen||(typeof CLIP!=="undefined"&&CLIP)||S.tab!=="heute"){
+    wache();
+    if(offen)schliesse();
+    else if(CLIP){CLIP=null;rKal()}
+    else{S.tab="heute";ls("fargo_tab","heute");render();scrollTo(0,0)}
+    return}
+  toast("Zum Schließen noch einmal zurück");
+  clearTimeout(exitT);exitT=setTimeout(()=>{exitT=null;wache()},2500);
+});
+document.addEventListener("pointerdown",()=>{if(exitT){clearTimeout(exitT);exitT=null;wache()}},true);
+
 /* ---------- Start ---------- */
 render();
 setSync(PW&&TOK?"run":"lokal");
