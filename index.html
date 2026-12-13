@@ -729,9 +729,9 @@ function rHeute(){
   const sl=[mittagAn(t)?"mittag":null,"abend"].filter(Boolean);
   o+=`<div class="sec" style="--c:var(--mint)"><h2>Essen heute</h2><button class="lnk" data-a="tab" data-v="essen">Woche</button></div>`;
   o+=sl.map(s=>slotBtn(t,s)).join("");
-  const fae=offen.filter(x=>x.faellig&&x.faellig<=add(t,1)).sort((a,b)=>a.faellig.localeCompare(b.faellig));
-  o+=`<div class="sec" style="--c:var(--sun)"><h2>Fällige To-dos</h2><button class="lnk" data-a="goListe" data-v="todo">Alle</button></div>`;
-  o+=fae.length?fae.slice(0,6).map(todoItem).join(""):leer("Alles im Griff","Nichts ist heute oder morgen fällig.");
+  const so=add(monday(t),6),fae=offen.filter(x=>x.faellig&&x.faellig<=so).sort((a,b)=>a.faellig.localeCompare(b.faellig));
+  o+=`<div class="sec" style="--c:var(--sun)"><h2>To-dos diese Woche</h2><button class="lnk" data-a="goListe" data-v="todo">Alle</button></div>`;
+  o+=fae.length?fae.map(todoItem).join(""):leer("Alles im Griff","Bis Sonntag ist nichts fällig.");
   const bald=termineAb(add(t,2),35).filter(({t:x})=>x.wichtig||x.art==="geburtstag").slice(0,5);
   if(bald.length){o+=`<div class="sec" style="--c:var(--pink)"><h2>Nicht vergessen</h2></div>`+bald.map(({t:x,d})=>terminItem(x,d)).join("")}
   o+=herzKachel();
