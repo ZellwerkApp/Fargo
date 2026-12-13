@@ -723,15 +723,17 @@ function rHeute(){
     <div class="stats"><button class="stat" data-a="goListe" data-v="todo"><b>${offen.length}</b><span>To-dos</span></button>
     <button class="stat" data-a="goListe" data-v="einkauf"><b>${ek.length}</b><span>Einkauf</span></button>
     <button class="stat" data-a="tab" data-v="kalender"><b>${woche.length}</b><span>Termine 7 Tage</span></button></div></div>`;
-  const tH=termineAm(t),tM=termineAm(add(t,1));
-  o+=`<div class="sec"><h2>Heute & morgen</h2><button class="lnk" data-a="newTermin" data-d="${t}">+ Termin</button></div>`;
-  o+=tH.length||tM.length?tH.map(x=>terminItem(x,t)).join("")+tM.map(x=>terminItem(x,add(t,1))).join(""):leer("Keine Termine","Heute und morgen ist nichts eingetragen.");
+  const mo=add(t,1),so=add(monday(t),6);
+  const tdAm=d=>offen.filter(x=>d===t?(x.faellig&&x.faellig<=t):x.faellig===d);
+  const block=(d,label)=>{const T=termineAm(d),D=tdAm(d).sort((a,b)=>a.faellig.localeCompare(b.faellig));
+    return `<div class="kat">${label} · ${fmtD(d)}</div>`+(T.length||D.length?T.map(x=>terminItem(x,d,1)).join("")+D.map(todoItem).join(""):`<div class="mut" style="padding:0 4px 6px">Nichts eingetragen.</div>`)};
+  o+=`<div class="sec"><h2>Heute & morgen</h2><span><button class="lnk" data-a="newTermin" data-d="${t}">+ Termin</button> <button class="lnk" data-a="newTodo">+ To-do</button></span></div>`;
+  o+=block(t,"Heute")+block(mo,"Morgen");
+  const rest=offen.filter(x=>x.faellig&&x.faellig>mo&&x.faellig<=so).sort((a,b)=>a.faellig.localeCompare(b.faellig));
+  if(rest.length)o+=`<div class="kat">To-dos bis Sonntag</div>`+rest.map(todoItem).join("");
   const sl=[mittagAn(t)?"mittag":null,"abend"].filter(Boolean);
   o+=`<div class="sec" style="--c:var(--mint)"><h2>Essen heute</h2><button class="lnk" data-a="tab" data-v="essen">Woche</button></div>`;
   o+=sl.map(s=>slotBtn(t,s)).join("");
-  const so=add(monday(t),6),fae=offen.filter(x=>x.faellig&&x.faellig<=so).sort((a,b)=>a.faellig.localeCompare(b.faellig));
-  o+=`<div class="sec" style="--c:var(--sun)"><h2>To-dos diese Woche</h2><button class="lnk" data-a="goListe" data-v="todo">Alle</button></div>`;
-  o+=fae.length?fae.map(todoItem).join(""):leer("Alles im Griff","Bis Sonntag ist nichts fällig.");
   const bald=termineAb(add(t,2),35).filter(({t:x})=>x.wichtig||x.art==="geburtstag").slice(0,5);
   if(bald.length){o+=`<div class="sec" style="--c:var(--pink)"><h2>Nicht vergessen</h2></div>`+bald.map(({t:x,d})=>terminItem(x,d)).join("")}
   o+=herzKachel();
