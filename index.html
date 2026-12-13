@@ -235,6 +235,9 @@ main{padding:8px 0 20px}
 .ek.done .nm{text-decoration:line-through;color:var(--soft)}
 .ek .more{border:0;background:none;color:var(--soft);width:34px;height:34px;border-radius:10px;font-size:1.1rem}
 
+.clipbar{position:sticky;top:calc(70px + env(safe-area-inset-top));z-index:15;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 14px;margin:2px 0 10px;font-size:.88rem;box-shadow:var(--shadow)}
+.clipbar span{flex:1;min-width:0}
+.clipbar button{border:0;background:var(--coral);color:#fff;font-weight:700;border-radius:11px;padding:8px 12px}
 /* Herzmomente */
 .herzhero{position:relative;overflow:hidden;border-radius:26px;padding:18px 18px 16px;background:linear-gradient(135deg,#ffd7e2 0%,#ffe9c7 100%);color:#3a1d2a;margin-top:4px}
 @media (prefers-color-scheme:dark){.herzhero{background:linear-gradient(135deg,#4a2433 0%,#4a3a22 100%);color:#fbe9ef}}
@@ -781,7 +784,8 @@ function rKal(){
       if(h)row+=`<div class="singles${pd(tage[i]).getMonth()!==m?" o":""}" style="grid-column:${i+1};grid-row:${nL+2}">${h}</div>`});
     g+=row+`</div>`;
   }
-  let o=`<div class="cal"><div class="wnav"><button class="ib" data-a="calMove" data-v="-1">‹</button><div class="t"><b>${MON[m]} ${y}</b>${y!==new Date().getFullYear()||m!==new Date().getMonth()?`<span><a href="#" data-a="calHeute" style="color:var(--coral);font-weight:600">zu heute</a></span>`:""}</div><button class="ib" data-a="calMove" data-v="1">›</button></div>${g}
+  let o=CLIP?`<div class="clipbar"><span>📋 <b>${esc(CLIP.titel)}</b> kopiert – Tag antippen zum Einfügen</span><button data-a="clipEnde">Fertig</button></div>`:"";
+  o+=`<div class="cal"><div class="wnav"><button class="ib" data-a="calMove" data-v="-1">‹</button><div class="t"><b>${MON[m]} ${y}</b>${y!==new Date().getFullYear()||m!==new Date().getMonth()?`<span><a href="#" data-a="calHeute" style="color:var(--coral);font-weight:600">zu heute</a></span>`:""}</div><button class="ib" data-a="calMove" data-v="1">›</button></div>${g}
 </div>
     <div class="card" style="margin-top:10px;font-size:.78rem">
       <div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center"><b style="font-size:.72rem;color:var(--soft);text-transform:uppercase;letter-spacing:.05em">Wer · Streifen</b>${ms.map(x=>`<span style="display:inline-flex;align-items:center;gap:5px"><i style="width:4px;height:14px;border-radius:2px;background:${x.farbe}"></i>${esc(x.name)}</span>`).join("")}</div>
@@ -793,6 +797,12 @@ function rKal(){
 function einzelDienste(d){
   const o=[];for(const m of mitglieder())for(const x of live("dienste"))if(x.wer===m.id&&!x.rec&&x.datum&&d>=x.datum&&d<=(x.bis&&x.bis>=x.datum?x.bis:x.datum))o.push({m,x});
   return o;
+}
+let CLIP=null;
+function einfuegen(d){
+  const o={...CLIP},len=o.bis&&o.bis>o.datum?diff(o.datum,o.bis):0;
+  o.datum=d;o.bis=len?add(d,len):"";if(o.wbis&&o.wbis<d)o.wbis="";
+  upsert("termine",o);toast(`„${CLIP.titel}“ am ${fmtD(d)} eingefügt`);
 }
 function kalTag(s){
   const ms=mitglieder(),ts=termineAm(s);
@@ -945,7 +955,7 @@ function form(cfg){
       default:return `<div class="${cls}">${lab}${pickHtml(f,val)}</div>`;
     }};
   oeffne(kopf(cfg.titel)+`<div class="fgrid">${cfg.felder.map(feld).join("")}</div>
-    <div class="btns">${cfg.loeschen?`<button class="btn alt" data-a="fdel">Löschen</button>`:""}<button class="btn" data-a="fsave">${esc(cfg.ok||"Speichern")}</button></div>`);
+    <div class="btns">${cfg.extra||""}${cfg.loeschen?`<button class="btn alt" data-a="fdel">Löschen</button>`:""}<button class="btn" data-a="fsave">${esc(cfg.ok||"Speichern")}</button></div>`);
   if(cfg.nach)cfg.nach();
   const first=$("#mb input[type=text]");if(first&&!v[cfg.felder[0].k]&&matchMedia("(pointer:fine)").matches)first.focus();
 }
@@ -1040,6 +1050,7 @@ function terminForm(t,datum){
       {k:"wichtig",t:"check",l:"★ Wichtig – auf der Startseite erinnern"}],
     speichern:o=>{if(!o.titel)return"Bitte einen Titel eingeben";if(!o.datum)return"Bitte ein Datum wählen";
       if(o.bis&&o.bis<o.datum)o.bis="";if(o.wdh==="nie")o.wbis="";upsert("termine",{...t,...o})},
+    extra:neu?"":`<button class="btn alt" data-a="kopieren" data-id="${t.id}">📋 Kopieren</button>`,
     loeschen:neu?null:()=>{if(t.foto&&TOK)ghDel(TOK,t.foto).catch(()=>{});removeItem("termine",t.id)}});
 }
 /* Dienste */
@@ -1286,7 +1297,11 @@ document.addEventListener("click",async e=>{
     case "newTermin":terminForm(null,d||S.sel);break;
     case "termin":terminForm({...live("termine").find(x=>x.id===id)});break;
     case "calMove":{S.calM+=+v;if(S.calM<0){S.calM=11;S.calY--}if(S.calM>11){S.calM=0;S.calY++}rKal();break}
-    case "calDay":S.sel=d;kalTag(d);break;
+    case "calDay":S.sel=d;if(CLIP)einfuegen(d);else kalTag(d);break;
+    case "kopieren":{const t=live("termine").find(x=>x.id===id);if(!t)break;CLIP={...t};for(const k of ["id","u","foto"])delete CLIP[k];
+      try{navigator.clipboard.writeText(`${t.titel} – ${fmtLang(t.datum)}${t.bis&&t.bis>t.datum?" bis "+fmtLang(t.bis):""}${t.zeit?", "+zeitTxt(t.zeit,t.ende)+" Uhr":""}${t.ort?", "+t.ort:""}`).catch(()=>{})}catch(_){}
+      schliesse();S.tab="kalender";ls("fargo_tab","kalender");render();scrollTo(0,0);toast("Kopiert – jetzt einen Tag antippen");break}
+    case "clipEnde":CLIP=null;rKal();break;
     case "calHeute":e.preventDefault();{const n=new Date();S.calY=n.getFullYear();S.calM=n.getMonth()}rKal();break;
     case "arbMove":S.arbW=add(S.arbW,+v);rArbeit();break;
     case "essMove":S.essW=add(S.essW,+v);rEssen();break;
