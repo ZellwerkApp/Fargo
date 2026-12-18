@@ -399,8 +399,8 @@ const GH = (()=>{const h=location.hostname,p=location.pathname.split("/").filter
   const base={branch:"main",datei:"daten.enc.json"};
   return h.endsWith(".github.io")?{...base,owner:h.split(".")[0],repo:p[0]||"Fargo"}:{...base,owner:"ZellwerkApp",repo:"Fargo"}})();
 const ITER = 310000;
-const K = {db:"fargo_db",pw:"fargo_pw",tok:"fargo_tok",dirty:"fargo_dirty",setup:"fargo_setup",hist:"fargo_hist"};
-const COLLS = ["mitglieder","termine","dienste","todos","einkauf","essen","abos"];
+const K = {db:"fargo_db",pw:"fargo_pw",tok:"fargo_tok",dirty:"fargo_dirty",setup:"fargo_setup",hist:"fargo_hist",ich:"fargo_ich",geraet:"fargo_geraet",pushOpt:"fargo_push_opt"};
+const COLLS = ["mitglieder","termine","dienste","todos","einkauf","essen","abos","geraete"];
 const FARBEN = ["#ef5a4f","#14967c","#e09a00","#2f74d6","#8a4cd0","#d2447f","#1597b8","#6b8a1f"];
 const WT=["So","Mo","Di","Mi","Do","Fr","Sa"], WTL=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 const MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
@@ -467,7 +467,9 @@ const mg = id => (DB.mitglieder||[]).find(m=>m.id===id&&!m.del);
 function av(id,small){const m=mg(id);if(!m)return"";return `<span class="av${small?" s":""}" style="--m:${m.farbe}" title="${esc(m.name)}">${esc((m.name||"?").trim().charAt(0).toUpperCase())}</span>`}
 const avs = ids => ids&&ids.length?`<span class="avs">${ids.map(i=>av(i,1)).join("")}</span>`:"";
 function saveLocal(){ls(K.db,JSON.stringify(DB))}
-function upsert(k,o){if(!o.id)o.id=uid();o.u=Date.now();const a=DB[k],i=a.findIndex(x=>x.id===o.id);if(i>=0)a[i]=o;else a.push(o);changed()}
+const GERAET = (()=>{let g=null;try{g=localStorage.getItem("fargo_geraet");if(!g){g=Date.now().toString(36)+Math.random().toString(36).slice(2,7);localStorage.setItem("fargo_geraet",g)}}catch(e){}return g||"x"})();
+const vonMir = () => ({vonGeraet:GERAET,vonWer:ls(K.ich)||""});
+function upsert(k,o){if(!o.id)o.id=uid();o.u=Date.now();if(k==="termine"||k==="todos")Object.assign(o,vonMir());const a=DB[k],i=a.findIndex(x=>x.id===o.id);if(i>=0)a[i]=o;else a.push(o);changed()}
 function removeItem(k,id){const x=DB[k].find(x=>x.id===id);if(!x)return;for(const key of Object.keys(x))if(key!=="id")delete x[key];x.del=true;x.u=Date.now();changed()}
 function changed(){saveLocal();DIRTY=true;ls(K.dirty,"1");render();planSync()}
 function merge(a,b){
@@ -651,7 +653,7 @@ async function icsImport(file,art){
     if(until&&until<t)continue;
     neu.push({id,titel:x.titel,datum:x.datum,bis:wdh==="nie"?x.bis:"",zeit:x.zeit,ende:x.ende,ort:x.ort,notiz:x.notiz,art,wdh,wbis:until||"",wer:[]});
   }
-  for(const o of neu){o.u=Date.now();const i=DB.termine.findIndex(x=>x.id===o.id);if(i>=0)DB.termine[i]=o;else DB.termine.push(o)}
+  for(const o of neu){o.u=Date.now();Object.assign(o,vonMir());const i=DB.termine.findIndex(x=>x.id===o.id);if(i>=0)DB.termine[i]=o;else DB.termine.push(o)}
   changed();schliesse();toast(neu.length?`${neu.length} Termin${neu.length===1?"":"e"} übernommen ✓`:"Keine kommenden Termine in der Datei");
 }
 
@@ -1263,6 +1265,8 @@ function einstellungen(){
     <div class="sec" style="--c:var(--mint)"><h2>Sync</h2></div>
     <div class="card"><div class="setrow" style="padding-top:0"><div class="mid"><b>${sy?"Mit GitHub verbunden":"Kein Sync"}</b><small>${esc(st)}</small></div></div>
     <div class="btns" style="margin-bottom:0">${sy?`<button class="btn soft" data-a="syncNow">Jetzt synchronisieren</button><button class="btn alt" data-a="tokNeu">Schlüssel ändern</button><button class="btn alt" data-a="abmelden">Gerät abmelden</button>`:`<button class="btn" data-a="setupNeuSync">Sync einrichten</button><button class="btn alt" data-a="setupJoin">Familie beitreten</button>`}</div></div>
+    <div class="sec" style="--c:var(--coral)"><h2>Benachrichtigungen</h2></div>
+    <div class="btns" style="margin-top:0"><button class="btn alt wide" data-a="pushSheet">🔔 Benachrichtigungen auf diesem Gerät</button></div>
     <div class="sec" style="--c:var(--plum)"><h2>Kalender</h2></div>
     <div class="btns" style="margin-top:0"><button class="btn alt wide" data-a="kalVerb">🔗 Mit Google, Apple & Co. verbinden</button></div>
     <div class="sec" style="--c:var(--sun)"><h2>Sicherung</h2></div>
@@ -1275,6 +1279,61 @@ function einstellungen(){
 }
 function tokNeu(){
   oeffne(kopf("GitHub-Schlüssel ändern")+`<div class="fgrid"><label class="fld"><span>Neuer Schlüssel</span><input id="nTok" type="password" placeholder="github_pat_…"></label><p class="hint">Der neue Schlüssel wird verschlüsselt gespeichert und gilt dann für alle Geräte.</p></div><div class="btns"><button class="btn wide" data-a="tokGo">Speichern</button></div>`);
+}
+
+/* ---------- Push-Benachrichtigungen ---------- */
+const PUSH_STD = {erin:"meine",todos:true,neu:true,abend:false,ruhe:true};
+const pushOpt = () => {const g=live("geraete").find(x=>x.id===GERAET);if(g&&g.opt)return {...PUSH_STD,...g.opt};try{return {...PUSH_STD,...JSON.parse(ls(K.pushOpt)||"{}")}}catch(e){return {...PUSH_STD}}};
+const istIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const standalone = () => matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const pushMoeglich = () => "serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const b64uBytes = s => {s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+async function pushSchluessel(){
+  for(const url of ["push-public.txt?t="+Date.now(),`https://raw.githubusercontent.com/${GH.owner}/${GH.repo}/${GH.branch}/push-public.txt?t=${Date.now()}`]){
+    try{const r=await fetch(url,{cache:"no-store"});if(r.ok){const k=(await r.text()).trim();if(/^[A-Za-z0-9_-]{80,100}$/.test(k))return k}}catch(e){}}
+  return null;
+}
+async function aktuellesAbo(){try{const r=await navigator.serviceWorker.ready;return await r.pushManager.getSubscription()}catch(e){return null}}
+function pushSpeichern(){
+  const o={};for(const k of ["erinAlle","todos","neu","abend","ruhe"]){const el=$("#po_"+k);if(el)o[k]=el.checked}
+  const opt={...pushOpt(),...(o.erinAlle!==undefined?{erin:o.erinAlle?"alle":"meine"}:{}),...(o.todos!==undefined?{todos:o.todos,neu:o.neu,abend:o.abend,ruhe:o.ruhe}:{})};
+  ls(K.pushOpt,JSON.stringify(opt));
+  const g=live("geraete").find(x=>x.id===GERAET);if(g)upsert("geraete",{...g,opt,ich:ls(K.ich)||""});
+}
+async function pushEin(){
+  if(!PW||!TOK)return toast("Benachrichtigungen brauchen den Sync – bitte erst einrichten");
+  if(!ls(K.ich))return toast("Bitte zuerst oben wählen, wer du bist");
+  if(istIOS()&&!standalone())return toast("Auf dem iPad/iPhone erst Fargo über Teilen → „Zum Home-Bildschirm“ hinzufügen und von dort öffnen");
+  if(!pushMoeglich())return toast("Dieser Browser kann keine Benachrichtigungen empfangen");
+  const p=await Notification.requestPermission();if(p!=="granted")return toast("Benachrichtigungen wurden nicht erlaubt (Einstellungen des Handys)");
+  const key=await pushSchluessel();if(!key)return toast("Der Benachrichtigungsdienst läuft noch nicht – siehe Hinweis unten");
+  try{const r=await navigator.serviceWorker.ready;let sub=await r.pushManager.getSubscription();
+    if(sub&&sub.options&&sub.options.applicationServerKey){const alt=new Uint8Array(sub.options.applicationServerKey),neu=b64uBytes(key);if(alt.length!==neu.length||alt.some((b,i)=>b!==neu[i])){await sub.unsubscribe();sub=null}}
+    sub=sub||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(key)});
+    const ich=ls(K.ich),name=(mg(ich)?.name||"Gerät")+" · "+(istIOS()?"iPad/iPhone":/Android/.test(navigator.userAgent)?"Android":"Browser");
+    upsert("geraete",{id:GERAET,name,ich,sub:sub.toJSON(),opt:pushOpt()});toast("Benachrichtigungen sind an ✓");
+  }catch(e){toast("Anmelden ging nicht: "+(e.message||e))}
+}
+async function pushAus(){const s=await aktuellesAbo();try{if(s)await s.unsubscribe()}catch(e){}if(live("geraete").some(x=>x.id===GERAET))removeItem("geraete",GERAET);toast("Benachrichtigungen aus")}
+async function pushSheet(){
+  const sub=await aktuellesAbo(),an=!!sub&&live("geraete").some(x=>x.id===GERAET),ich=ls(K.ich),o=pushOpt(),ms=mitglieder();
+  const chk=(id,l,v)=>`<label class="chk" style="padding:6px 0"><input type="checkbox" id="po_${id}" ${v?"checked":""}><span>${l}</span></label>`;
+  let h=kopf("Benachrichtigungen");
+  h+=`<div class="card"><b>${an?"✓ An auf diesem Gerät":"Aus auf diesem Gerät"}</b><div class="mut" style="margin-top:2px">${an?"Meldungen kommen über GitHub, meist innerhalb von 5–30 Minuten.":!pushMoeglich()?"Dieser Browser kann keine Benachrichtigungen empfangen.":istIOS()&&!standalone()?"Auf iPad/iPhone nur aus der Home-Bildschirm-App möglich.":"Einmal einschalten, dann meldet sich Fargo auch, wenn es geschlossen ist."}</div></div>`;
+  h+=`<div class="sec first" style="--c:var(--sun)"><h2>Ich bin</h2></div><div class="pick">${ms.map(m=>`<button type="button" data-a="ichWahl" data-v="${m.id}" class="${ich===m.id?"on":""}">${av(m.id,1)}${esc(m.name)}</button>`).join("")}</div>`;
+  h+=`<div class="sec" style="--c:var(--mint)"><h2>Was soll sich melden?</h2></div><div class="card" style="padding:6px 14px">
+    ${chk("erinAlle","🔔 Erinnerungen auch für Termine der anderen <span class='mut'>(sonst nur meine und solche ohne Person)</span>",o.erin==="alle")}
+    ${chk("todos","✅ Morgens um 7: meine fälligen To-dos",o.todos)}
+    ${chk("neu","📅 Neue Termine und To-dos, die die anderen eintragen",o.neu)}
+    ${chk("abend","🌙 Abends um 19 Uhr: was morgen ansteht",o.abend)}
+    ${chk("ruhe","😴 Ruhezeit 22–7 Uhr für neue Einträge",o.ruhe)}</div>
+    <p class="hint">Die 🔔-Erinnerung stellst du im jeweiligen Termin ein. Sie meldet sich immer, auch in der Ruhezeit.</p>`;
+  h+=`<div class="btns">${an?`<button class="btn soft" data-a="pushTest">Test</button><button class="btn alt" data-a="pushAus">Ausschalten</button>`:`<button class="btn wide" data-a="pushEin">Einschalten</button>`}</div>`;
+  h+=`<details class="card"><summary style="font-weight:700;cursor:pointer">Einmalige Einrichtung (GitHub)</summary><ol style="padding-left:18px;font-size:.9rem;margin:10px 0 0">
+    <li>Das Secret <code>FARGO_PW</code> muss im Repository angelegt sein (wie bei den Kalender-Abos).</li>
+    <li>Im Reiter <b>Actions</b> den Ablauf „Benachrichtigungen“ einmal mit „Run workflow“ starten. Danach läuft er alle 5 Minuten von selbst.</li></ol></details>`;
+  oeffne(h);
+  document.querySelectorAll("#mb input[id^=po_]").forEach(el=>el.addEventListener("change",()=>{pushSpeichern();toast("Gespeichert")}));
 }
 
 /* ---------- Kalender verbinden ---------- */
@@ -1325,7 +1384,7 @@ function aboUebernehmen(id,sicher){
   if(!sicher)return L.length;
   let n=0;
   for(const e of L){const tid="abo-"+hashStr(e.uid);if(DB.termine.some(x=>x.id===tid&&!x.del))continue;
-    DB.termine.push({id:tid,u:Date.now(),titel:e.titel,datum:e.datum,bis:e.bis||"",zeit:e.zeit||"",ende:e.ende||"",ort:e.ort||"",notiz:e.notiz||"",art:"familie",wdh:"nie",wer:[]});n++}
+    DB.termine.push({...vonMir(),id:tid,u:Date.now(),titel:e.titel,datum:e.datum,bis:e.bis||"",zeit:e.zeit||"",ende:e.ende||"",ort:e.ort||"",notiz:e.notiz||"",art:"familie",wdh:"nie",wer:[]});n++}
   removeItem("abos",id);
   return n;
 }
@@ -1350,7 +1409,7 @@ function externInfo(id,d){
 /* ---------- Klicks ---------- */
 document.addEventListener("click",async e=>{
   const pb=e.target.closest(".pick button");
-  if(pb){const p=pb.parentElement;if(p.dataset.multi==="1")pb.classList.toggle("on");else{p.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===pb))}return}
+  if(pb&&!pb.dataset.a){const p=pb.parentElement;if(p.dataset.multi==="1")pb.classList.toggle("on");else{p.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===pb))}return}
   const a=e.target.closest("[data-a]");if(!a)return;
   const {a:act,v,id,d}=a.dataset;
   if(Date.now()-wischGemacht<400&&["calDay","dienst","arbTag","essen","termin","extern","todo","todoCheck","ekCheck","ekEdit"].includes(act))return;
@@ -1411,6 +1470,11 @@ document.addEventListener("click",async e=>{
     case "fav":{const w=S.essW;let x=null;for(let i=0;i<14;i++){const dd=add(w>today()?w:today(),i);if(!essenAm(dd,"abend")){x=dd;break}}if(x)essenForm(x,"abend",v);break}
     case "zutaten":zutatenAufListe();break;
     case "kalVerb":kalenderSheet();break;
+    case "pushSheet":pushSheet();break;
+    case "ichWahl":ls(K.ich,v);pushSpeichern();pushSheet();break;
+    case "pushEin":a.disabled=true;await pushEin();pushSheet();break;
+    case "pushAus":await pushAus();pushSheet();break;
+    case "pushTest":try{const r=await navigator.serviceWorker.ready;await r.showNotification("🔔 Fargo",{body:"So sehen Benachrichtigungen auf diesem Gerät aus.",icon:"icon-192.png",tag:"test"})}catch(e){toast("Test ging nicht: "+(e.message||e))}break;
     case "herz":schliesse();if(history.state&&history.state.root)history.pushState({f:1,tab:"heute",herz:1},"");zuTab("herz");break;
     case "herzNeu":terminForm({art:"erinnerung",wer:kinder().map(m=>m.id),wdh:"nie"},today());break;
     case "herzFilter":S.herzFilter=v;rHerz();break;
@@ -1430,7 +1494,7 @@ document.addEventListener("click",async e=>{
 document.addEventListener("change",e=>{if(e.target.id==="herzDatei"&&e.target.files[0]){herzFotoSpeichern(e.target.files[0]);e.target.value=""}});
 document.addEventListener("submit",e=>{
   const f=e.target.closest("form[data-f]");if(!f)return;e.preventDefault();
-  if(f.dataset.f==="todo"){const i=$("#qTodo"),t=i.value.trim();if(!t)return;DB.todos.push({id:uid(),u:Date.now(),titel:t,wer:S.filter||"",erledigt:false});changed();setTimeout(()=>$("#qTodo").focus(),0)}
+  if(f.dataset.f==="todo"){const i=$("#qTodo"),t=i.value.trim();if(!t)return;DB.todos.push({...vonMir(),id:uid(),u:Date.now(),titel:t,wer:S.filter||"",erledigt:false});changed();setTimeout(()=>$("#qTodo").focus(),0)}
   else{const i=$("#qEk"),t=i.value.trim();if(!t)return;einkaufAdd(t);setTimeout(()=>$("#qEk").focus(),0)}
 });
 

@@ -32,3 +32,13 @@ Alle Daten liegen in `daten.enc.json` – **verschlüsselt** (AES-256-GCM, Schl�
 **Andere Kalender → Fargo:** iCal-Adresse eintragen (Google: Einstellungen → Kalender → „Privatadresse im iCal-Format“). Die GitHub-Action `Kalender-Abos` holt sie stündlich, löst Wiederholungen auf und speichert sie verschlüsselt in `extern.enc.json`. Einmalig nötig: Repository-Secret `FARGO_PW` = Familien-Passwort. Für „Jetzt abrufen“ zusätzlich *Actions: Read and write* im Schlüssel.
 
 **Einmalig:** .ics-Dateien importieren (z. B. Ferienkalender) oder alle Termine als .ics herunterladen.
+
+## Benachrichtigungen (Push)
+Die GitHub-Action `Benachrichtigungen` läuft alle 5 Minuten, liest die verschlüsselten Daten (Secret `FARGO_PW`) und schickt Push-Meldungen an die Geräte, die in Fargo unter Einstellungen → Benachrichtigungen eingeschaltet wurden:
+- 🔔 Erinnerungen an Termine (Feld „Erinnerung“ im Termin)
+- ✅ morgens um 7 die fälligen To-dos
+- 📅 neue Termine und To-dos, die die anderen eintragen (Ruhezeit 22–7 Uhr einstellbar)
+- 🌙 auf Wunsch abends um 19 Uhr eine Vorschau auf morgen
+
+Der Schlüssel für die Meldungen wird aus `FARGO_PW` abgeleitet, nur sein öffentlicher Teil steht in `push-public.txt`. Die Geräte-Anmeldungen liegen verschlüsselt in `daten.enc.json`, der Stand der Action verschlüsselt im Actions-Cache. GitHub startet geplante Abläufe oft einige Minuten verspätet.
+iPad/iPhone: nur wenn Fargo über „Zum Home-Bildschirm“ installiert ist und von dort geöffnet wird.

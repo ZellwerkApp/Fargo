@@ -1,0 +1,62 @@
+name: Benachrichtigungen
+# Schickt Fargo-Benachrichtigungen (Erinnerungen, To-dos, neue Einträge) an die angemeldeten Geräte.
+# Braucht das Secret FARGO_PW (dasselbe wie für die Kalender-Abos).
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: fargo-push
+  cancel-in-progress: false
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            daten.enc.json
+            push-public.txt
+            .github
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: web-push laden
+        run: npm install --no-save --no-audit --no-fund --prefix /tmp/wp web-push@3
+      - name: Zustand holen
+        uses: actions/cache/restore@v4
+        with:
+          path: .push-state
+          key: fargo-push-${{ github.run_id }}
+          restore-keys: fargo-push-
+      - name: Meldungen prüfen und senden
+        run: node .github/fargo-push.mjs
+        env:
+          FARGO_PW: ${{ secrets.FARGO_PW }}
+          WEBPUSH_DIR: /tmp/wp/node_modules/
+      - name: Zustand sichern
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .push-state
+          key: fargo-push-${{ github.run_id }}
+      - name: Alte Zustände aufräumen
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --key fargo-push- --sort created_at --order desc --limit 100 --json id --jq '.[5:][].id' | while read id; do gh cache delete "$id" --repo "$GITHUB_REPOSITORY" || true; done
+      - name: Öffentlichen Schlüssel speichern
+        run: |
+          if [ -z "$(git status --porcelain push-public.txt)" ]; then exit 0; fi
+          git config user.name "fargo-bot"
+          git config user.email "fargo-bot@users.noreply.github.com"
+          git add push-public.txt
+          git commit -m "Push-Schlüssel"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
+          exit 1
