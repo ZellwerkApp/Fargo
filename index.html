@@ -1495,6 +1495,9 @@ async function aktualisieren(){
   },{passive:true});
 })();
 
+/* ---------- Offline & App-Installation ---------- */
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+
 /* ---------- Start ---------- */
 history.replaceState({f:1,tab:"heute",root:true},"");
 render();
