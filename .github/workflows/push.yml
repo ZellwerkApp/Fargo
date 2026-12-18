@@ -4,6 +4,9 @@ name: Benachrichtigungen
 on:
   schedule:
     - cron: "*/5 * * * *"
+  push:
+    branches: [main]
+    paths: [daten.enc.json]
   workflow_dispatch:
 permissions:
   contents: write
@@ -14,7 +17,7 @@ concurrency:
 jobs:
   push:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:

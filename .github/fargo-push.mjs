@@ -71,18 +71,22 @@ const fuerMich = (g, wer) => g.opt.erin === "alle" || !wer || !wer.length || wer
 const ruhe = g => g.opt.ruhe && (jetzt.min >= 22 * 60 || jetzt.min < 7 * 60);
 const termine = live("termine"), todos = live("todos");
 
-// 1. Erinnerungen an Termine
-for (let i = -1; i <= 8; i++) {
-  const s = addD(heute, i);
-  for (const t of termine) {
-    if (t.erin == null || t.erin === "" || !beginnt(t, s)) continue;
-    const um = wand(s, (t.zeit ? mins(t.zeit) : 540) - +t.erin);
-    if (um <= last || um > NOW) continue;
-    if (t.zeit ? NOW >= wand(s, mins(t.zeit)) : s < heute) continue;   // Termin hat schon begonnen: keine verspätete Erinnerung
-    for (const g of geraete) if (fuerMich(g, t.wer))
-      melde(g, `e:${t.id}:${s}:${g.id}`, "🔔 " + t.titel, [wann(s), t.zeit ? t.zeit + " Uhr" : "ganztägig", t.ort].filter(Boolean).join(" · "));
+// 1. Erinnerungen an Termine: alle, deren Zeitpunkt in (von, bis] liegt. Verspätet höchstens bis 1 Stunde nach Beginn.
+function erinnerungen(von, bis, jetztMs) {
+  const out = [];
+  for (let i = -1; i <= 8; i++) {
+    const s = addD(heute, i);
+    for (const t of termine) {
+      if (t.erin == null || t.erin === "" || !beginnt(t, s)) continue;
+      const um = wand(s, (t.zeit ? mins(t.zeit) : 540) - +t.erin), start = t.zeit ? wand(s, mins(t.zeit)) : wand(addD(s, 1), 0);
+      if (um <= von || um > bis || jetztMs > start + (t.zeit ? 3600000 : 0)) continue;
+      for (const g of geraete) if (fuerMich(g, t.wer) && !st.sent[`e:${t.id}:${s}:${g.id}`])
+        out.push({ g, um, key: `e:${t.id}:${s}:${g.id}`, title: "🔔 " + t.titel, body: [wann(s), t.zeit ? t.zeit + " Uhr" : "ganztägig", t.ort].filter(Boolean).join(" · ") });
+    }
   }
+  return out.sort((a, b) => a.um - b.um);
 }
+for (const e of erinnerungen(last, NOW, NOW)) melde(e.g, e.key, e.title, e.body);
 // 2. Morgens um 7: fällige To-dos
 for (const g of geraete) {
   if (!g.opt.todos || jetzt.min < 7 * 60 || jetzt.min >= 12 * 60 || st.sent[`t:${heute}:${g.id}`]) continue;
@@ -113,24 +117,38 @@ if (!neuStart) {
 st.known = ids;
 
 // --- Senden ---
-let ok = 0, weg = 0;
-if (meldungen.length && !DRY) {
-  const require = createRequire(process.env.WEBPUSH_DIR || import.meta.url);
-  const webpush = require("web-push");
-  webpush.setVapidDetails("https://zellwerkapp.github.io/Fargo/", PUB, b64u(d));
-  for (const m of meldungen) {
+let ok = 0, weg = 0, webpush = null;
+async function sende(L) {
+  if (!L.length) return;
+  if (DRY) { for (const m of L) console.log(`→ ${m.g.name}: ${m.title} | ${m.body}`); return; }
+  if (!webpush) { webpush = createRequire(process.env.WEBPUSH_DIR || import.meta.url)("web-push"); webpush.setVapidDetails("https://zellwerkapp.github.io/Fargo/", PUB, b64u(d)); }
+  for (const m of L) {
     const h = hash(m.g.sub.endpoint);
     if (st.dead.includes(h)) continue;
     try { await webpush.sendNotification(m.g.sub, JSON.stringify({ title: m.title, body: m.body, tag: m.tag, url: "./" }), { TTL: 6 * 3600, urgency: "high" }); ok++; }
     catch (e) { if (e.statusCode === 404 || e.statusCode === 410) { st.dead.push(h); weg++; } else console.log("Senden fehlgeschlagen:", e.statusCode || e.message); }
   }
 }
-if (DRY) for (const m of meldungen) console.log(`→ ${m.g.name}: ${m.title} | ${m.body}`);
+await sende(meldungen);
+// GitHub startet diesen Ablauf oft nur alle 20-40 Minuten. Darum: auf Erinnerungen der nächsten 40 Minuten selbst warten.
+const BIS = NOW + 40 * 60000, sleep = ms => new Promise(r => setTimeout(r, ms));
+let geplant = erinnerungen(NOW, BIS, NOW), gewartet = 0;
+if (geplant.length) console.log(`Warte auf ${geplant.length} Erinnerung(en) bis ${new Date(geplant.at(-1).um).toISOString()}.`);
+while (geplant.length) {
+  const z = geplant[0].um;
+  if (!DRY) { await sleep(Math.max(0, z - Date.now())); gewartet = 1; }
+  const jetzt2 = DRY ? z : Date.now(), faellig = geplant.filter(e => e.um <= jetzt2);
+  geplant = geplant.filter(e => e.um > jetzt2);
+  const L = []; for (const e of faellig) if (!st.sent[e.key]) { st.sent[e.key] = jetzt2; L.push({ g: e.g, title: e.title, body: e.body, tag: e.key }); }
+  if (DRY) console.log("um " + new Date(z).toISOString() + ":");
+  await sende(L); meldungen.push(...L);
+}
+const ENDE = DRY ? NOW : Date.now();
 console.log(`${geraete.length} Gerät(e), ${meldungen.length} Meldung(en), ${ok} gesendet${weg ? `, ${weg} abgemeldet` : ""}.`);
 
 // --- Zustand speichern ---
 for (const [key, t] of Object.entries(st.sent)) if (t < NOW - 4 * 864e5) delete st.sent[key];
-st.dead = st.dead.slice(-50); st.last = NOW;
+st.dead = st.dead.slice(-50); st.last = NOW;   // bereits Gesendetes merkt sich st.sent
 fs.mkdirSync(DIR, { recursive: true });
 const iv = crypto.randomBytes(12);
 fs.writeFileSync(STATE, Buffer.concat([iv, Buffer.from(await subtle.encrypt({ name: "AES-GCM", iv }, sk, te.encode(JSON.stringify(st))))]));
