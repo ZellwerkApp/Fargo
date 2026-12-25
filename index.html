@@ -713,9 +713,9 @@ function zyklusSchaetzung(){
     const last=per[per.length-1][0],nm=viele&&mg(w)?" ("+mg(w).name+")":"",wer=w?[w]:[];
     const info=`Zyklus im Schnitt ${len} Tage${z.length>1?` (${Math.min(...z)}–${Math.max(...z)})`:""}, Periode im Schnitt ${dauer} Tage – aus ${per.length} eingetragenen Perioden.`;
     for(let k=1;k<=3;k++){const st=add(last,len*k),o=add(st,-14);
-      out.push({id:`zy:f:${w}:${k}`,titel:"Fruchtbare Tage"+nm,datum:add(o,-5),bis:add(o,1),farbe:"#7C5CC4",wer,info});
-      out.push({id:`zy:o:${w}:${k}`,titel:"≈ Eisprung"+nm,datum:o,bis:"",farbe:"#5B3FA8",wer,info});
-      out.push({id:`zy:p:${w}:${k}`,titel:"≈ Periode"+nm,datum:st,bis:add(st,dauer-1),farbe:"#A8325E",wer,info})}
+      out.push({id:`zy:f:${w}:${k}`,titel:"Fruchtbar"+nm,datum:add(o,-5),bis:add(o,1),farbe:"#7C5CC4",wer,info});
+      out.push({id:`zy:o:${w}:${k}`,titel:"Eisprung"+nm,datum:o,bis:"",farbe:"#5B3FA8",wer,info});
+      out.push({id:`zy:p:${w}:${k}`,titel:"Periode"+nm,datum:st,bis:add(st,dauer-1),farbe:"#A8325E",wer,info})}
   }
   ZY_CACHE={k:key,v:out};return out;
 }
@@ -1431,7 +1431,7 @@ function aboForm(a){
 }
 function externInfo(id,d){
   if(id.startsWith("zy:")){const e=zyklusSchaetzung().find(x=>x.id===id);if(!e)return;
-    oeffne(kopf(e.titel)+`<div class="card"><b>${fmtLang(e.datum)}${e.bis?" – "+fmtLang(e.bis):""}</b><div class="mut" style="margin-top:4px">${esc(e.info)}</div></div><p class="mut">⚠️ ${ZY_HINWEIS}</p><p class="mut">Ausblenden: Einstellungen → „Zyklus-Schätzung anzeigen“.</p>`);return}
+    oeffne(kopf(e.titel+" (geschätzt)")+`<div class="card"><b>${fmtLang(e.datum)}${e.bis?" – "+fmtLang(e.bis):""}</b><div class="mut" style="margin-top:4px">${esc(e.info)}</div></div><p class="mut">⚠️ ${ZY_HINWEIS}</p><p class="mut">Ausblenden: Einstellungen → „Zyklus-Schätzung anzeigen“.</p>`);return}
   if(id.startsWith("hh:")){const e=hamburgAm(d||today()).find(x=>x.id===id);if(!e)return;
     oeffne(kopf(e.titel)+`<div class="card"><b>${fmtLang(e.datum)}${e.bis?" – "+fmtLang(e.bis):""}</b><div class="mut">${e.aboName}</div></div><p class="mut">Ist fest in Fargo hinterlegt. Ausblenden: Einstellungen → „Hamburger Ferien & Feiertage anzeigen“.</p>`);return}
   const e=EXT.find(x=>"x:"+x.uid===id);if(!e)return;const a=live("abos").find(x=>x.id===e.abo);
