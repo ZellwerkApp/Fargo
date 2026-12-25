@@ -693,7 +693,34 @@ function trifft(t,s){
   if(w==="jahr")return s.slice(5)===t.datum.slice(5);
   return false;
 }
-const termineAm = s => [...hamburgAm(s),...live("termine").filter(t=>trifft(t,s)),...externAm(s)].sort((a,b)=>(a.zeit||"").localeCompare(b.zeit||""));
+/* ---------- Zyklus-Schätzung (Kalendermethode) ---------- */
+let ZY_CACHE={k:"",v:[]};
+const ZY_HINWEIS="Nur eine Schätzung aus den eingetragenen Perioden (Kalendermethode). Eisprung und Zykluslänge schwanken von Monat zu Monat – nicht zur Verhütung und nicht als medizinische Auskunft geeignet.";
+function zyklusSchaetzung(){
+  if(DB.einst&&DB.einst.zyklus===false)return [];
+  const P=live("termine").filter(t=>t.art==="periode"&&t.datum),key=P.map(t=>t.id+":"+t.u).join()+"|"+(DB.mitglieder||[]).length;
+  if(ZY_CACHE.k===key)return ZY_CACHE.v;
+  const gruppen={};for(const t of P){const w=(t.wer&&t.wer[0])||"";(gruppen[w]=gruppen[w]||[]).push(t)}
+  const out=[],viele=Object.keys(gruppen).length>1;
+  for(const [w,L] of Object.entries(gruppen)){
+    // Einträge zu Perioden zusammenfassen (auch tageweise eingetragene)
+    const iv=L.map(t=>[t.datum,t.bis&&t.bis>t.datum?t.bis:t.datum]).sort((a,b)=>a[0].localeCompare(b[0])),per=[];
+    for(const [a,b] of iv){const l=per[per.length-1];if(l&&a<=add(l[1],2)){if(b>l[1])l[1]=b}else per.push([a,b])}
+    const zy=[];for(let i=1;i<per.length;i++){const dd=diff(per[i-1][0],per[i][0]);if(dd>=20&&dd<=45)zy.push(dd)}
+    if(!zy.length)continue;
+    const z=zy.slice(-6),len=Math.round(z.reduce((a,b)=>a+b,0)/z.length);
+    const dl=per.slice(-6).map(([a,b])=>diff(a,b)+1),dauer=Math.min(10,Math.max(2,Math.round(dl.reduce((a,b)=>a+b,0)/dl.length)));
+    const last=per[per.length-1][0],nm=viele&&mg(w)?" ("+mg(w).name+")":"",wer=w?[w]:[];
+    const info=`Zyklus im Schnitt ${len} Tage${z.length>1?` (${Math.min(...z)}–${Math.max(...z)})`:""}, Periode im Schnitt ${dauer} Tage – aus ${per.length} eingetragenen Perioden.`;
+    for(let k=1;k<=3;k++){const st=add(last,len*k),o=add(st,-14);
+      out.push({id:`zy:f:${w}:${k}`,titel:"Fruchtbare Tage"+nm,datum:add(o,-5),bis:add(o,1),farbe:"#7C5CC4",wer,info});
+      out.push({id:`zy:o:${w}:${k}`,titel:"≈ Eisprung"+nm,datum:o,bis:"",farbe:"#5B3FA8",wer,info});
+      out.push({id:`zy:p:${w}:${k}`,titel:"≈ Periode"+nm,datum:st,bis:add(st,dauer-1),farbe:"#A8325E",wer,info})}
+  }
+  ZY_CACHE={k:key,v:out};return out;
+}
+const zyklusAm = s => zyklusSchaetzung().filter(z=>s>=z.datum&&s<=(z.bis||z.datum)).map(z=>({...z,zeit:"",ende:"",ext:true,blass:true,art:"extern",wdh:"nie",aboName:"Schätzung",serie:z.id}));
+const termineAm = s => [...hamburgAm(s),...live("termine").filter(t=>trifft(t,s)),...externAm(s),...zyklusAm(s)].sort((a,b)=>(a.zeit||"").localeCompare(b.zeit||""));
 const farbeVon = t => t.ext?(t.farbe||"var(--sky)"):(ARTEN[t.art]||ARTEN.familie).f;
 function termineAb(s,tage){const o=[];for(let i=0;i<tage;i++){const d=add(s,i);for(const t of termineAm(d))if(!(t.wdh==="nie"&&t.bis&&d>t.datum&&i>0))o.push({t,d})}return o}
 function diensteAm(s,mid){
@@ -794,7 +821,7 @@ function rHeute(){
   o+=`<div class="hgrid"><div class="hcol">`;
   const mo=add(t,1),so=add(monday(t),6);
   const tdAm=d=>offen.filter(x=>d===t?(x.faellig&&x.faellig<=t):x.faellig===d);
-  const block=(d,label)=>{const T=termineAm(d),D=tdAm(d).sort((a,b)=>a.faellig.localeCompare(b.faellig));
+  const block=(d,label)=>{const T=termineAm(d).filter(x=>!x.blass),D=tdAm(d).sort((a,b)=>a.faellig.localeCompare(b.faellig));
     return `<div class="kat">${label} · ${fmtD(d)}</div>`+(T.length||D.length?T.map(x=>terminItem(x,d,1)).join("")+D.map(todoItem).join(""):`<div class="mut" style="padding:0 4px 6px">Nichts eingetragen.</div>`)};
   o+=`<div class="sec"><h2>Heute & morgen</h2><span><button class="lnk" data-a="newTermin" data-d="${t}">+ Termin</button> <button class="lnk" data-a="newTodo">+ To-do</button></span></div>`;
   o+=block(t,"Heute")+block(mo,"Morgen");
@@ -815,6 +842,7 @@ function slotBtn(d,slot){
   return `<button class="slot${e?"":" leer"}" data-a="essen" data-d="${d}" data-s="${slot}"><small>${slot==="mittag"?"Mittag":"Abend"}</small><span class="g">${e?esc(e.gericht):"+ planen"}</span>${e&&e.koch?av(e.koch,1):""}</button>`;
 }
 
+const blassStil = f => `--c:${f};background:color-mix(in srgb,${f} 14%,var(--card));color:var(--ink);outline:1.5px dashed ${f};outline-offset:-1.5px;padding-left:5px`;
 function personFarben(wer){return (wer||[]).map(id=>mg(id)?.farbe).filter(Boolean)}
 function evStil(farbe,wer,voll){
   const cs=personFarben(wer),fl=voll?farbe:`color-mix(in srgb,${farbe} 22%,var(--card))`;
@@ -833,7 +861,7 @@ function rKal(){
     const tage=[...Array(7)].map((_,i)=>add(w,i)),wEnde=tage[6];
     // Einträge je Tag sammeln
     const proTag=tage.map(d=>[
-      ...termineAm(d).map(x=>({key:x.id,titel:(x.wichtig?"★":"")+x.titel,farbe:farbeVon(x),wer:x.wer||[],zeit:x.zeit||"",von:x.datum,bis:x.wdh==="nie"&&x.bis>x.datum?x.bis:""})),
+      ...termineAm(d).map(x=>({key:x.id,titel:(x.wichtig?"★":"")+x.titel,farbe:farbeVon(x),wer:x.wer||[],blass:!!x.blass,zeit:x.zeit||"",von:x.datum,bis:x.wdh==="nie"&&x.bis>x.datum?x.bis:""})),
       ...einzelDienste(d).map(({m:mm,x})=>({key:"d:"+x.id,titel:`${mm.name} ${x.art==="frei"?(x.titel||"frei"):kurz(x.start)+"–"+kurz(x.ende)}`,farbe:mm.farbe,wer:[],zeit:x.art==="frei"?"":x.start,von:x.datum,bis:x.bis>x.datum?x.bis:"",frei:x.art==="frei"}))]);
     // mehrtägige Streifen
     const spans=new Map();
@@ -847,13 +875,13 @@ function rKal(){
       row+=`<button class="day${dd.getMonth()!==m?" o":""}${d===t?" t":""}${dd.getDay()%6===0?" we":""}${i===6?" lc":""}" style="grid-column:${i+1}" data-a="calDay" data-d="${d}" aria-label="${fmtLang(d)}"><span class="n">${dd.getDate()}</span></button>`});
     for(const x of S_){if(x.l>=MAXL)continue;
       const l=x.von<w,r=x.bis>wEnde,oo=pd(tage[x.a]).getMonth()!==m&&pd(tage[x.b]).getMonth()!==m;
-      row+=`<div class="bar${l?" l":""}${r?" r":""}${oo?" o":""}" style="${evStil(x.farbe,x.wer,true)};grid-column:${x.a+1}/${x.b+2};grid-row:${x.l+2}">${esc(x.titel)}</div>`}
+      row+=`<div class="bar${l?" l":""}${r?" r":""}${oo?" o":""}" style="${x.blass?blassStil(x.farbe):evStil(x.farbe,x.wer,true)};grid-column:${x.a+1}/${x.b+2};grid-row:${x.l+2}">${esc(x.titel)}</div>`}
     proTag.forEach((L,i)=>{
       const versteckt=S_.filter(x=>x.l>=MAXL&&i>=x.a&&i<=x.b).length;
       const ein=L.filter(x=>!x.bis).sort((p,q)=>p.zeit.localeCompare(q.zeit));
       const belegt=S_.filter(x=>x.l<MAXL&&i>=x.a&&i<=x.b).length,platz=Math.max(1,3-belegt);
       const max=ein.length+versteckt>platz?Math.max(0,platz-1):platz;
-      const h=ein.slice(0,max).map(x=>`<span class="ev${x.zeit?"":" voll"}" style="${evStil(x.farbe,x.wer,!x.zeit)}">${esc(x.titel)}</span>`).join("")+((ein.length-max+versteckt)>0?`<span class="ev mehr">+${ein.length-Math.min(max,ein.length)+versteckt}</span>`:"");
+      const h=ein.slice(0,max).map(x=>`<span class="ev${x.zeit||x.blass?"":" voll"}" style="${x.blass?blassStil(x.farbe):evStil(x.farbe,x.wer,!x.zeit)}">${esc(x.titel)}</span>`).join("")+((ein.length-max+versteckt)>0?`<span class="ev mehr">+${ein.length-Math.min(max,ein.length)+versteckt}</span>`:"");
       if(h)row+=`<div class="singles${pd(tage[i]).getMonth()!==m?" o":""}" style="grid-column:${i+1};grid-row:${nL+2}">${h}</div>`});
     g+=row+`</div>`;
   }
@@ -1263,6 +1291,8 @@ function einstellungen(){
     <div class="card"><label class="chk" style="padding:0"><input type="checkbox" id="optMittag" ${DB.einst.mittagWerktags?"checked":""}><span>Mittagessen auch Mo–Fr planen</span></label><div class="mut" style="margin-top:4px">Aus: unter der Woche nur Abendessen (z. B. weil das Kind in der Kita isst).</div></div>
     <div class="sec" style="--c:var(--pink)"><h2>Hamburg</h2></div>
     <div class="card"><label class="chk" style="padding:0"><input type="checkbox" id="optHH" ${DB.einst.hamburg!==false?"checked":""}><span>Hamburger Schulferien & Feiertage anzeigen</span></label><div class="mut" style="margin-top:4px">Ferien bis Sommer 2030, Feiertage für alle Jahre.</div></div>
+    <div class="sec" style="--c:var(--plum)"><h2>Zyklus</h2></div>
+    <div class="card"><label class="chk" style="padding:0"><input type="checkbox" id="optZY" ${DB.einst.zyklus!==false?"checked":""}><span>🌸 Zyklus-Schätzung anzeigen</span></label><div class="mut" style="margin-top:4px">Aus den eingetragenen Perioden (ab 2): voraussichtliche Periode, Eisprung und fruchtbare Tage, blass gestrichelt. Nur eine Schätzung, nicht zur Verhütung geeignet.</div></div>
     <div class="sec" style="--c:var(--mint)"><h2>Sync</h2></div>
     <div class="card"><div class="setrow" style="padding-top:0"><div class="mid"><b>${sy?"Mit GitHub verbunden":"Kein Sync"}</b><small>${esc(st)}</small></div></div>
     <div class="btns" style="margin-bottom:0">${sy?`<button class="btn soft" data-a="syncNow">Jetzt synchronisieren</button><button class="btn alt" data-a="tokNeu">Schlüssel ändern</button><button class="btn alt" data-a="abmelden">Gerät abmelden</button>`:`<button class="btn" data-a="setupNeuSync">Sync einrichten</button><button class="btn alt" data-a="setupJoin">Familie beitreten</button>`}</div></div>
@@ -1274,6 +1304,7 @@ function einstellungen(){
     <div class="btns" style="margin-top:0"><button class="btn alt" data-a="export">⬇︎ Sicherung laden</button><button class="btn alt" data-a="import">⬆︎ Sicherung einspielen</button></div>
     <input type="file" id="impFile" accept="application/json,.json" hidden>
     <p class="mut" style="text-align:center;margin-top:18px">Fargo · ${esc(GH.owner)}/${esc(GH.repo)}</p>`);
+  $("#optZY").addEventListener("change",e=>{DB.einst={...DB.einst,zyklus:e.target.checked,u:Date.now()};changed()});
   $("#optHH").addEventListener("change",e=>{DB.einst={...DB.einst,hamburg:e.target.checked,u:Date.now()};changed()});
   $("#optMittag").addEventListener("change",e=>{DB.einst={...DB.einst,mittagWerktags:e.target.checked,u:Date.now()};changed()});
   $("#impFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.format!=="fargo")throw 0;DB=merge(d,DB);changed();toast("Sicherung eingespielt ✓");einstellungen()}catch(_){toast("Das ist keine Fargo-Sicherung")}});
@@ -1399,6 +1430,8 @@ function aboForm(a){
     loeschen:neu?null:()=>{removeItem("abos",a.id);setTimeout(kalenderSheet,10)}});
 }
 function externInfo(id,d){
+  if(id.startsWith("zy:")){const e=zyklusSchaetzung().find(x=>x.id===id);if(!e)return;
+    oeffne(kopf(e.titel)+`<div class="card"><b>${fmtLang(e.datum)}${e.bis?" – "+fmtLang(e.bis):""}</b><div class="mut" style="margin-top:4px">${esc(e.info)}</div></div><p class="mut">⚠️ ${ZY_HINWEIS}</p><p class="mut">Ausblenden: Einstellungen → „Zyklus-Schätzung anzeigen“.</p>`);return}
   if(id.startsWith("hh:")){const e=hamburgAm(d||today()).find(x=>x.id===id);if(!e)return;
     oeffne(kopf(e.titel)+`<div class="card"><b>${fmtLang(e.datum)}${e.bis?" – "+fmtLang(e.bis):""}</b><div class="mut">${e.aboName}</div></div><p class="mut">Ist fest in Fargo hinterlegt. Ausblenden: Einstellungen → „Hamburger Ferien & Feiertage anzeigen“.</p>`);return}
   const e=EXT.find(x=>"x:"+x.uid===id);if(!e)return;const a=live("abos").find(x=>x.id===e.abo);
