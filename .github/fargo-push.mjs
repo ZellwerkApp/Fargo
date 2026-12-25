@@ -104,7 +104,7 @@ for (const g of geraete) {
 // 4. Neue Einträge der anderen
 const ids = [...termine.map(t => "T" + t.id), ...todos.map(t => "D" + t.id)], bekannt = new Set(st.known);
 if (!neuStart) {
-  const neuT = termine.filter(t => !bekannt.has("T" + t.id)), neuD = todos.filter(t => !bekannt.has("D" + t.id) && !t.erledigt);
+  const neuT = termine.filter(t => !bekannt.has("T" + t.id) && t.art !== "periode"), neuD = todos.filter(t => !bekannt.has("D" + t.id) && !t.erledigt);
   for (const g of geraete) {
     if (!g.opt.neu || ruhe(g)) continue;
     const T = neuT.filter(t => t.vonGeraet !== g.id && fuerMich(g, t.wer)), D = neuD.filter(t => t.vonGeraet !== g.id && (!t.wer || t.wer === g.ich));

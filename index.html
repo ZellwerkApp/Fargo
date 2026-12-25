@@ -412,6 +412,7 @@ const ARTEN = {
   freizeit:  {l:"Freizeit & Besuch",i:"🎈", c:"--mint",f:"#16a3c4"},
   arbeit:    {l:"Arbeit & Schule",  i:"💼", c:"--plum",f:"#8a4cd0"},
   erinnerung:{l:"Herzmomente",      i:"💛", c:"--slate",f:"#4a4458"},
+  periode:   {l:"Periode",          i:"🌸", c:"--pink",f:"#A8325E"},
   abfall:    {l:"Abfall",           i:"🗑️", c:"--slate",f:"#8b6a3e"},
   frei:      {l:"Ferien & frei",    i:"🌴", c:"--slate",f:"#6f84a3"}
 };
@@ -599,7 +600,7 @@ function baueIcs(opt){
   opt=opt||DB.feed||{};const t=today(),name=id=>mg(id)?.name||"";
   const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Fargo//Familienplaner//DE","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:Fargo","X-WR-TIMEZONE:Europe/Berlin","REFRESH-INTERVAL;VALUE=DURATION:PT1H","X-PUBLISHED-TTL:PT1H",...VTZ];
   const FREQ={woche:"FREQ=WEEKLY",["2woche"]:"FREQ=WEEKLY;INTERVAL=2",monat:"FREQ=MONTHLY",jahr:"FREQ=YEARLY"};
-  for(const x of live("termine")){if(!x.datum)continue;
+  for(const x of live("termine")){if(!x.datum||x.art==="periode")continue;
     const a=ARTEN[x.art]||ARTEN.familie,wer=(x.wer||[]).map(name).filter(Boolean);
     let rr=FREQ[x.wdh]||"";if(rr&&x.wbis)rr+=";UNTIL="+(x.zeit?icsD(x.wbis)+"T225959Z":icsD(x.wbis));
     L.push(...icsEvent({uid:x.id+"@fargo",u:x.u,titel:(x.wichtig?"★ ":"")+(x.art==="geburtstag"?"🎂 ":"")+x.titel+(wer.length?` (${wer.join(", ")})`:""),
