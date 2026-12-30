@@ -314,7 +314,7 @@ body.breit .top .wrap{min-height:58px}
 .herzkachel span{font-size:.84rem;opacity:.8}
 
 /* Tabbar & FAB */
-.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;width:calc(100% - 24px);max-width:520px;background:#2a2236;border-radius:26px;padding:6px;display:grid;grid-template-columns:repeat(5,1fr);box-shadow:0 14px 34px -12px rgba(30,15,40,.55)}
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;width:calc(100% - 24px);max-width:520px;background:#2a2236;border-radius:26px;padding:6px;display:grid;grid-template-columns:repeat(6,1fr);box-shadow:0 14px 34px -12px rgba(30,15,40,.55)}
 @media (prefers-color-scheme:dark){.tabbar{background:#2f2739;border:1px solid #3e3449}}
 .tabbar button{border:0;background:none;color:#b9aec6;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 6px;border-radius:20px;font-size:.68rem;font-weight:600}
 .tabbar svg{width:22px;height:22px}
@@ -362,6 +362,45 @@ body.breit .top .wrap{min-height:58px}
 .toast{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:14px;font-size:.9rem;opacity:0;pointer-events:none;transition:.25s;z-index:70;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .mut{color:var(--soft);font-size:.85rem}
+/* Geld */
+.seg.g4{grid-template-columns:repeat(4,1fr)}
+.seg.g4 button{padding:10px 2px;font-size:.88rem}
+.gks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gk{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:11px 10px;box-shadow:var(--shadow);min-width:0}
+.gk span{display:block;font-size:.74rem;color:var(--soft);font-weight:600}
+.gk b{display:block;font-family:var(--head);font-weight:800;font-size:1.12rem;white-space:nowrap;margin-top:2px}
+.pos{color:var(--mint)} .neg{color:var(--coral)}
+.gb{display:block;width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:10px 0}
+.gb:last-child{border-bottom:0}
+.gb.on .gb-t span{font-weight:700;color:var(--sky)}
+.gb-t{display:flex;justify-content:space-between;gap:10px;font-size:.94rem}
+.gb-t b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.gb-l{display:block;height:6px;border-radius:3px;background:var(--bg2);margin-top:6px;overflow:hidden}
+.gb-l i{display:block;height:100%;border-radius:3px;background:var(--sky)}
+.gb-l i.ueber{background:var(--coral)}
+.gb small{display:block;color:var(--soft);font-size:.76rem;margin-top:4px}
+.gi{width:34px;height:34px;border-radius:12px;background:var(--bg2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.gw{white-space:nowrap;font-variant-numeric:tabular-nums;font-size:.95rem}
+.gz{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.94rem}
+.gz:last-child{border-bottom:0}
+.gz small{display:block;color:var(--soft);font-size:.76rem}
+.gz b{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.gz.s b{font-family:var(--head);font-weight:800;font-size:1.2rem}
+.gz.s span{font-weight:700}.gz.s small{font-weight:400}
+.gread{font-size:.9rem;color:var(--soft);margin:2px 0 6px}.gread b{color:var(--ink)}
+#gChart{display:block;width:100%;height:auto;touch-action:pan-y}
+.gax text{font-size:10px;fill:var(--soft);font-family:var(--sans)}
+.gfs{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px}
+.gf{min-width:0;display:flex;flex-direction:column;justify-content:flex-end;gap:4px}
+.gf>span:first-child{font-size:.78rem;font-weight:700;color:var(--soft)}
+.gf-i{position:relative;display:block}
+.gf input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:13px;padding:10px 28px 10px 12px;font-size:1rem;min-height:46px;outline:none}
+.gf input[type=month]{padding-right:8px}
+.gf input:focus{border-color:var(--coral)}
+.gf em{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--soft)}
+.lnk2{border:0;background:none;color:var(--coral);font-weight:600;padding:4px;font-size:.82rem}
+body.breit .ggrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 28px;align-items:start}
+body.breit .seg.g4{max-width:560px}
 </style>
 </head>
 <body>
@@ -379,6 +418,7 @@ body.breit .top .wrap{min-height:58px}
   <section class="view" id="v-arbeit"></section>
   <section class="view" id="v-listen"></section>
   <section class="view" id="v-essen"></section>
+  <section class="view" id="v-geld"></section>
   <section class="view" id="v-herz"></section>
 </main>
 
@@ -389,6 +429,7 @@ body.breit .top .wrap{min-height:58px}
 <div class="ptr" id="ptr"><span class="ptr-i">↓</span><span class="ptr-t">Zum Aktualisieren ziehen</span></div>
 
 <script src="ical.js"></script>
+<script src="geld.js?v=1"></script>
 <script>
 /* =========================================================
    FARGO – Familienplaner
@@ -400,7 +441,7 @@ const GH = (()=>{const h=location.hostname,p=location.pathname.split("/").filter
   return h.endsWith(".github.io")?{...base,owner:h.split(".")[0],repo:p[0]||"Fargo"}:{...base,owner:"ZellwerkApp",repo:"Fargo"}})();
 const ITER = 310000;
 const K = {db:"fargo_db",pw:"fargo_pw",tok:"fargo_tok",dirty:"fargo_dirty",setup:"fargo_setup",hist:"fargo_hist",ich:"fargo_ich",geraet:"fargo_geraet",pushOpt:"fargo_push_opt"};
-const COLLS = ["mitglieder","termine","dienste","todos","einkauf","essen","abos","geraete"];
+const COLLS = ["mitglieder","termine","dienste","todos","einkauf","essen","abos","geraete",...GELD_COLLS];
 const FARBEN = ["#ef5a4f","#14967c","#e09a00","#2f74d6","#8a4cd0","#d2447f","#1597b8","#6b8a1f"];
 const WT=["So","Mo","Di","Mi","Do","Fr","Sa"], WTL=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 const MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
@@ -459,7 +500,7 @@ function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");c
 const C = v => `var(${v})`, CB = v => `var(${v}bg)`;
 
 /* ---------- Daten ---------- */
-const EMPTY = () => ({format:"fargo",v:1,mitglieder:[],termine:[],dienste:[],todos:[],einkauf:[],essen:[],abos:[],einst:{u:0,mittagWerktags:false},feed:null});
+const EMPTY = () => ({format:"fargo",v:1,mitglieder:[],termine:[],dienste:[],todos:[],einkauf:[],essen:[],abos:[],...Object.fromEntries(GELD_COLLS.map(k=>[k,[]])),einst:{u:0,mittagWerktags:false},feed:null});
 let DB = (()=>{try{const d=JSON.parse(ls(K.db)||"null");if(d&&d.format==="fargo")return Object.assign(EMPTY(),d)}catch(e){}return EMPTY()})();
 let PW = ls(K.pw), TOK = ls(K.tok), DIRTY = ls(K.dirty)==="1";
 const live = k => (DB[k]||[]).filter(x=>!x.del);
@@ -543,6 +584,8 @@ async function sync(){
       if(r){const p=await entschluesseln(r.file,PW);remote=p.db;salt=r.file.salt}
       const merged=remote?merge(remote,DB):DB;
       if(JSON.stringify(merged)!==JSON.stringify(DB)){DB=merged;saveLocal();render()}
+      // Ein Gerät mit alter Fargo-Version kennt die Geld-Daten nicht und lässt sie beim Speichern weg: dann hier wieder hochladen.
+      if(remote&&GELD_COLLS.some(k=>(DB[k]||[]).some(x=>{const o=(remote[k]||[]).find(y=>y.id===x.id);return !o||(o.u||0)<(x.u||0)})))DIRTY=true;
       if(!DIRTY&&r)break;
       const file=await verschluesseln({db:DB,tok:TOK},PW,salt);
       try{await ghPut(TOK,file,r&&r.sha);DIRTY=false;ls(K.dirty,null);break}
@@ -767,9 +810,10 @@ const ICONS={
   kalender:'<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.2" fill="currentColor"/>',
   arbeit:'<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 13h18"/>',
   listen:'<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/>',
-  essen:'<path d="M7 3v7a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3M9 12v9M17 21V3c-2.2 1.3-3.3 4-3.3 7.5 0 1.5.9 2.5 2.3 2.5H17"/>'
+  essen:'<path d="M7 3v7a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3M9 12v9M17 21V3c-2.2 1.3-3.3 4-3.3 7.5 0 1.5.9 2.5 2.3 2.5H17"/>',
+  geld:'<rect x="3" y="6" width="18" height="13.5" rx="3"/><path d="M3 10.5h18M16 15.2h1.5"/>'
 };
-const TABS=[["heute","Heute"],["kalender","Kalender"],["arbeit","Arbeit"],["listen","Listen"],["essen","Essen"]];
+const TABS=[["heute","Heute"],["kalender","Kalender"],["arbeit","Arbeit"],["listen","Listen"],["essen","Essen"],["geld","Geld"]];
 const chkSvg='<svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 /* ---------- Breite Bildschirme (iPad, Querformat) ---------- */
@@ -783,7 +827,7 @@ function render(){
   $("#sub").textContent=fmtLang(today());
   $("#tabbar").innerHTML=TABS.map(([k,l])=>`<button class="${S.tab===k||(S.tab==="herz"&&k==="heute")?"on":""}" data-a="tab" data-v="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}</button>`).join("");
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+S.tab));
-  ({heute:rHeute,kalender:rKal,arbeit:rArbeit,listen:rListen,essen:rEssen,herz:rHerz})[S.tab]();
+  ({heute:rHeute,kalender:rKal,arbeit:rArbeit,listen:rListen,essen:rEssen,geld:rGeld,herz:rHerz})[S.tab]();
 }
 function terminItem(t,d,ohneDatum){
   const a=t.ext?{i:"🔗"}:(ARTEN[t.art]||ARTEN.familie), al=alter(t,d), col=farbeVon(t), colb=`color-mix(in srgb,${col} 16%,var(--card))`;
@@ -1051,7 +1095,8 @@ function form(cfg){
   const feld=f=>{const val=v[f.k]??f.def??"",cls=`fld${f.half?" half":""}`,lab=`<span>${esc(f.l)}</span>`;
     switch(f.t){
       case "text":return `<label class="${cls}">${lab}<input id="f_${f.k}" type="text" value="${esc(val)}" placeholder="${esc(f.ph||"")}" ${f.list?`list="dl_${f.k}"`:""} autocomplete="off">${f.list?`<datalist id="dl_${f.k}">${f.list.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`:""}</label>`;
-      case "date":case "time":return `<label class="${cls}">${lab}<input id="f_${f.k}" type="${f.t}" value="${esc(val)}"></label>`;
+      case "num":return `<label class="${cls}">${lab}<input id="f_${f.k}" type="text" inputmode="decimal" value="${esc(gTxt(val))}" placeholder="0,00" autocomplete="off"></label>`;
+      case "date":case "time":case "month":return `<label class="${cls}">${lab}<input id="f_${f.k}" type="${f.t}" value="${esc(val)}"></label>`;
       case "area":return `<label class="${cls}">${lab}<textarea id="f_${f.k}" placeholder="${esc(f.ph||"")}">${esc(val)}</textarea></label>`;
       case "select":return `<label class="${cls}">${lab}<select id="f_${f.k}">${f.opts.map(([a,b])=>`<option value="${esc(a)}" ${String(val)===String(a)?"selected":""}>${esc(b)}</option>`).join("")}</select></label>`;
       case "check":return `<label class="chk"><input type="checkbox" id="f_${f.k}" ${val?"checked":""}><span>${esc(f.l)}</span></label>`;
@@ -1453,7 +1498,7 @@ document.addEventListener("click",async e=>{
     case "close":schliesse();break;
     case "fsave":{const r=FORM.speichern(werte());if(typeof r==="string"&&r!=="__keep")toast(r);else if(r!=="__keep")schliesse();break}
     case "fdel":if(a.dataset.sure){const f=FORM;schliesse();f.loeschen();toast("Gelöscht")}else{a.dataset.sure="1";a.textContent="Wirklich löschen?";a.style.color="var(--coral)"}break;
-    case "fab":({herz:()=>terminForm({art:"erinnerung",wer:kinder().map(m=>m.id),wdh:"nie"},today()),heute:schnellMenu,kalender:()=>terminForm(null,S.sel),arbeit:()=>dienstForm(null,"arbeit"),listen:()=>S.liste==="todo"?todoForm():$("#qEk").focus(),essen:()=>{const w=S.essW;let x=w;for(let i=0;i<7;i++){const dd=add(w,i);if(dd>=today()&&!essenAm(dd,"abend")){x=dd;break}}essenForm(x,"abend")}})[S.tab]();break;
+    case "fab":({geld:()=>GS.seg==="fix"?fixForm():GS.seg==="sparen"?zielForm():buchForm(),herz:()=>terminForm({art:"erinnerung",wer:kinder().map(m=>m.id),wdh:"nie"},today()),heute:schnellMenu,kalender:()=>terminForm(null,S.sel),arbeit:()=>dienstForm(null,"arbeit"),listen:()=>S.liste==="todo"?todoForm():$("#qEk").focus(),essen:()=>{const w=S.essW;let x=w;for(let i=0;i<7;i++){const dd=add(w,i);if(dd>=today()&&!essenAm(dd,"abend")){x=dd;break}}essenForm(x,"abend")}})[S.tab]();break;
     case "setup":setup();break;
     case "setupNeu":setupNeu(false);break;
     case "setupNeuSync":setupNeu(false);break;
@@ -1545,6 +1590,7 @@ function wischen(id,innerhalb,schritt){
 }
 wischen("#v-kalender",".cal",r=>{S.calM+=r;if(S.calM<0){S.calM=11;S.calY--}if(S.calM>11){S.calM=0;S.calY++}rKal();return $("#v-kalender .cal")});
 wischen("#v-arbeit",null,r=>{S.arbW=add(S.arbW,7*r);rArbeit();return $("#v-arbeit")});
+wischen("#v-geld",".wnav,.gks",r=>{GS.m=gAdd(GS.m,r);rGeld();return $("#v-geld .gks")});
 wischen("#v-essen",null,r=>{S.essW=add(S.essW,7*r);rEssen();return $("#v-essen")});
 wischen("#v-listen",null,r=>{const neu=r>0?"einkauf":"todo";if(neu===S.liste)return null;S.liste=neu;rListen();return $("#v-listen")});
 let wischGemacht=0;
