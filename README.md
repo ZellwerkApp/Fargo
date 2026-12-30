@@ -14,13 +14,6 @@ Kalender, Arbeitspläne, To-dos, Einkaufsliste und Essensplan für die ganze Fam
 - **Listen:** To-dos (mit Person und Datum) und Einkaufsliste. Mehrere Artikel mit Komma eingeben („Milch, 6 Eier, Brot“) – Fargo sortiert nach Abteilung. Häufig gekaufte Sachen erscheinen als Schnellwahl.
 - **Essen:** Wochenplan (Mo–Fr nur Abendessen, Sa/So auch Mittag – in den Einstellungen änderbar). Zutaten eintragen → „Zutaten dieser Woche auf die Einkaufsliste“.
 
-- **Geld:** Haushaltsbuch mit vier Bereichen.
-  - *Monat:* Einnahmen, Ausgaben und was übrig bleibt, nach Bereichen und mit Budgets. Feste Beträge zählen automatisch mit und lassen sich für einen einzelnen Monat ändern.
-  - *Fixkosten:* regelmäßige Einnahmen und Kosten (monatlich bis jährlich) und Budgets.
-  - *Sparplan:* Sparstand, Sparrate, Ziele und Extras mit Vorschau.
-  - *Haus:* Restschuld, Vermieten und Umziehen, sinkendes Einkommen zum Durchrechnen.
-  - Wer das Familien-Passwort kennt, sieht auch die Geld-Daten. Startzahlen lassen sich aus einer Datei einspielen, **solche Dateien nie ins Repository legen**.
-
 ## Sync zwischen den Handys
 1. **GitHub → Pages:** Repository-Einstellungen → Pages → Branch `main`, Ordner `/ (root)`.
 2. **Schlüssel erstellen:** GitHub → Settings → Developer settings → Fine-grained tokens → nur Repository *Fargo*, Berechtigung *Contents: Read and write*.
